@@ -4,7 +4,7 @@
 
 - 运行平台：Windows 10 / 11 x64
 - 技术栈：Electron 45.8.2、NCBI BLAST+ 2.17.0、Node.js（Electron 内置）
-- 当前版本：v1.3.0
+- 当前版本：v1.3.0（历史更新见 [CHANGELOG.md](CHANGELOG.md)）
 
 > 本仓库只放源码、工具脚本和文档。数据库（约数百 MB 至 GB 级）、BLAST+ 引擎与打包好的 exe 不进 Git，请到 Releases 页面下载完整的 Windows 发布包。
 
@@ -31,7 +31,7 @@
 
 ## 下载与运行
 
-1. 在本仓库的 **Releases** 页面下载完整的 Windows 包（如 `PoplarBLAST-Windows-x64.zip`）。
+1. 在本仓库的 **Releases** 页面下载完整的 Windows 包（当前已发布 v1.1.0 的 `PoplarBLAST-v1.1.0-Windows-x64.zip`；v1.2.0 与 v1.3.0 的运行包尚未上传 Releases）。
 2. 用 Windows 自带的「全部解压缩」解压到本机磁盘（例如 `D:\PoplarBLAST`），保留全部子文件夹；压缩包和解压文件合计建议预留 3 GB 空间。
 3. 双击绿色叶子图标的 `PoplarBLAST.exe`。运行时无需安装 Python、Node.js，也无需另外下载基因组。
 4. 首次使用建议点右上角「自检」。详细使用说明见随包的 `01-ReadMe.txt` 或应用内 F1「使用说明」。
@@ -87,6 +87,16 @@ PoplarBLAST/
 - Cas9 综合评分为本地启发式评分，不等同于 CRISPR-P 在线综合分；脱靶初筛基于所选毛白杨基因组序列，仅供实验前排序与参考，不能替代实验验证。
 - 741、GM15 与毛果杨 v4.1 的基因 ID 和坐标请分开使用；坐标从 1 起算，包含两端。
 - 程序退出前请保存需要的结果；添加的自建库保存在 `%LOCALAPPDATA%\PoplarBLAST\Databases`，迁移时需单独备份。
+
+## 版本更新记录
+
+完整变更说明见 [CHANGELOG.md](CHANGELOG.md)。
+
+| 版本 | 日期 | 主要更新 | 发布包 |
+|---|---|---|---|
+| v1.3.0 | 2026-12-26 | 毛果杨置顶为默认库；Potri. 本地基因详情、结构域注释、完整 CDS 自动翻译（BLASTN + TBLASTN 双结果）；Cas9 靶点设计（评分、脱靶率、同源基因预测、引物表） | 源码在 `main`，Windows 包尚未上传 Releases |
+| v1.2.0 | 2026-12-26 | 新增第五个内置库：毛果杨 v4.1 基因组（GCA_000002775.4，19 条染色体 + 27 scaffold，34,699 个基因），下拉、染色体图、自检同步更新 | Windows 包尚未上传 Releases |
+| v1.1.0 | 2026-12-26 | 首个 Windows x64 公开版：毛白杨 741 / GM15 基因组、741 CDS / 蛋白质四个内置库，BLASTN/TBLASTN/BLASTX/BLASTP、命中详情、FASTA 提取、TSV 导出、自建库、自检 | [v1.1.0-win-x64](https://github.com/Remo261227/PolarBLAST/releases/tag/v1.1.0-win-x64) |
 
 ## 开发
 
