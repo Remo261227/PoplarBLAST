@@ -1,0 +1,98 @@
+# PoplarBLAST · 杨树 BLAST（毛果杨 / 毛白杨）
+
+面向杨树分子生物学日常分析的 Windows 本地序列比对桌面工具：基于 Electron + NCBI BLAST+，内置毛果杨与毛白杨参考基因组、基因注释与结构域信息，支持 Potri. 登录号基因检索、CDS 自动翻译双结果比对和 Cas9 靶点设计。全部计算在本机完成，不联网。
+
+- 运行平台：Windows 10 / 11 x64
+- 技术栈：Electron 45.8.2、NCBI BLAST+ 2.17.0、Node.js（Electron 内置）
+- 当前版本：v1.3.0
+
+> 本仓库只放源码、工具脚本和文档。数据库（约数百 MB 至 GB 级）、BLAST+ 引擎与打包好的 exe 不进 Git，请到 Releases 页面下载完整的 Windows 发布包。
+
+## 功能
+
+- **五个内置本地库**：毛果杨 v4.1 基因组（默认）、毛白杨 741 基因组、毛白杨 GM15 基因组、毛白杨 741 CDS、毛白杨 741 蛋白质；同一基因组核酸用 BLASTN（完整 CDS 自动加跑 TBLASTN），蛋白库核酸用 BLASTX、蛋白用 BLASTP。
+- **Potri. 登录号本地基因检索**：在查询框输入 Potri. 基因或转录本号并点「检索基因」，直接打开基因详情页（默认选完整且最长的 CDS，可切换转录本，查看/复制 CDS 与蛋白、查看结构域）。
+- **完整 CDS 自动翻译与双结果**：识别完整 CDS（ATG 起始、TAA/TAG/TGA 结尾、长度为 3 的倍数、无内部终止密码子）后自动翻译，同屏给出「BLASTN 核酸比对 / TBLASTN 氨基酸比对」两个页签。
+- **结构域注释**：结构域来自 NCBI 毛果杨 v4.1 蛋白 GenBank 记录的 CDD/Pfam Region 注释，离线内置；仅毛果杨蛋白有覆盖。
+- **Cas9 靶点设计**：从完整 CDS 选择 2–4 个靶点（默认 3），给出综合评分（本地启发式）、CFD max/sum、位点脱靶率（≤3 错配）、在所选毛白杨基因组中预测可敲掉的同源基因，以及接头引物/通用引物/二轮引物表，可复制或导出 TSV。脱靶初筛只使用毛白杨 741 或 GM15，不使用毛果杨 v4.1。
+- **添加库**：可导入自己的核酸/蛋白质 FASTA（支持 `.gz`）建立本地 BLAST 库。
+- **自检**：一键核对引擎、数据库及主要功能是否正常。
+- 导出 TSV、复制/保存 FASTA、提取命中区间并自动反向互补负链序列。
+
+## 界面截图
+
+> 以下为 v1.2 界面截图，v1.3 界面与文案略有调整。
+
+![主页](docs/screenshots/home.png)
+
+![比对结果](docs/screenshots/results.png)
+
+![命中详情](docs/screenshots/detail.png)
+
+## 下载与运行
+
+1. 在本仓库的 **Releases** 页面下载完整的 Windows 包（如 `PoplarBLAST-Windows-x64.zip`）。
+2. 用 Windows 自带的「全部解压缩」解压到本机磁盘（例如 `D:\PoplarBLAST`），保留全部子文件夹；压缩包和解压文件合计建议预留 3 GB 空间。
+3. 双击绿色叶子图标的 `PoplarBLAST.exe`。运行时无需安装 Python、Node.js，也无需另外下载基因组。
+4. 首次使用建议点右上角「自检」。详细使用说明见随包的 `01-ReadMe.txt` 或应用内 F1「使用说明」。
+
+若系统提示缺少 MSVC 运行库（`MSVCP140.dll`、`VCRUNTIME140.dll` 等），请安装 Microsoft Visual C++ v14 x64 运行库后重新启动程序。
+
+## 目录结构
+
+```
+resources/app/    Electron 应用源码
+  main.cjs          主进程（窗口、IPC、文件对话框）
+  preload.cjs       预加载脚本
+  engine.cjs        BLAST 引擎封装（建库、比对、提取、结构域、基因检索）
+  diagnostic.cjs    本机自检
+  cas9.cjs          Cas9 靶点设计与脱靶初筛
+  ui/               前端界面（index.html、app.js、style.css、lengths.js）
+  entry.cjs、package.json、samples.json、leaf.ico、leaf.png
+tools/            数据库构建脚本（从 NCBI GFF/FASTA 生成 genes.sqlite 注释表）
+  build_ptr_annotation.py    基因/染色体区间导入
+  build_ptr_transcripts.py   转录本、CDS、蛋白与完整 CDS 判定
+  build_domains_ncbi.py      蛋白结构域（CDD/Pfam Region）导入
+docs/screenshots/ README 界面截图
+01-ReadMe.txt     软件使用说明与开发说明
+```
+
+完整发布包（Releases 提供）在源码之外还包含：
+
+```
+PoplarBLAST/
+  PoplarBLAST.exe
+  resources/
+    app/      与本仓库 resources/app 一致
+    db/       genes.sqlite 与五个 BLAST 库
+    engine/   NCBI BLAST+ 2.17.0（Windows x64）
+```
+
+## 数据来源
+
+| 内置库 | 版本 / 组装号 | 来源 |
+|---|---|---|
+| 毛果杨基因组 + 注释 | Populus trichocarpa v4.1，GCA_000002775.4 | NCBI |
+| 毛白杨 741 基因组 + 注释 | GWHBJCQ00000000 | 国家基因库 GWH |
+| 毛白杨 GM15 基因组 + 注释 | PTv2，GCA_018804465.1 | NCBI |
+| 毛白杨 741 CDS / 蛋白质 | GWHBJCQ00000000 | 同上注释 |
+| 毛果杨结构域 | CDD/Pfam Region | NCBI 蛋白 GenBank 记录 |
+
+基因组与注释数据的版权归原发布方所有，本仓库不包含、也不再分发原始数据文件；使用时请遵守各数据发布方的授权与引用要求。
+
+## 使用限制与注意事项
+
+- 毛果杨 v4.1 仅作同源比对参考，**不能**直接用于毛白杨引物设计或 Cas9 脱靶参考；毛白杨 Cas9 选靶请使用毛白杨 741 / GM15 的 CDS。
+- 结构域注释仅覆盖毛果杨 v4.1 蛋白；自建库与其他库命中不显示结构域。
+- Cas9 综合评分为本地启发式评分，不等同于 CRISPR-P 在线综合分；脱靶初筛基于所选毛白杨基因组序列，仅供实验前排序与参考，不能替代实验验证。
+- 741、GM15 与毛果杨 v4.1 的基因 ID 和坐标请分开使用；坐标从 1 起算，包含两端。
+- 程序退出前请保存需要的结果；添加的自建库保存在 `%LOCALAPPDATA%\PoplarBLAST\Databases`，迁移时需单独备份。
+
+## 开发
+
+开发方式、提交规范与发布步骤见 `01-ReadMe.txt` 的「源码与 GitHub 仓库」一节。仓库配置了 `.gitattributes`（`* -text`）与 `core.autocrlf=false`，用于保持 Windows 文件的原始字节与换行不变。
+
+## 许可证与第三方组件
+
+- 本仓库暂未附带 LICENSE 文件；在补充开源许可证之前，默认保留所有权利。
+- Electron（MIT）、Chromium 及 NCBI BLAST+ 等第三方组件遵循各自许可，详见发布包内的 `LICENSE`、`LICENSES.chromium.html` 与 `resources/engine/LICENSE`。

@@ -1,0 +1,8 @@
+{
+  "name": "poplar-blast",
+  "productName": "PoplarBLAST 杨树 BLAST",
+  "version": "1.3.0",
+  "main": "entry.cjs",
+  "description": "PoplarBLAST · 毛果杨 / 毛白杨本地序列比对 · Windows x64",
+  "private": true
+}

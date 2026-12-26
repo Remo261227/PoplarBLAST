@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PoplarBLAST 杨树 BLAST 1.3.0 · 毛果杨 / 毛白杨</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<div class="brand"><svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#12624f"/><g transform="rotate(38 20 20)"><path fill="#d6f49e" d="M20 4C15 11 8 16 10 23Q12 30 20 31Q28 30 30 23C32 16 25 11 20 4Z"/><path fill="none" stroke="#12624f" stroke-width="1.8" stroke-linecap="round" d="M20 12V31M15 16L20 21L25 16M13 21L20 27L27 21"/><path d="M20 31v4" stroke="#d6f49e" stroke-width="2" stroke-linecap="round"/></g></svg>PoplarBLAST</div>
+<span class="sub">杨树 · 毛果杨 / 毛白杨</span>
+<div class="space"></div>
+<span class="status"><i></i>本地运行</span>
+<button id="test" class="plain" data-icon="settings">自检</button>
+<button id="add" class="plain" data-icon="plus">添加库</button>
+<button id="help" class="plain" data-icon="help">使用说明</button>
+</header>
+<main>
+<aside class="card">
+<div class="scroll form">
+<div class="titleRow"><h2>序列查询</h2><span id="tool" class="badge"></span></div>
+<div class="tabs" id="modes"><button id="dna" data-icon="dna" aria-pressed="true">核酸</button><button id="protein" data-icon="prot" aria-pressed="false">蛋白质</button></div>
+<div class="block">
+<label for="db">目标数据库</label>
+<div class="select"><select id="db"></select></div>
+<p id="method"></p>
+</div>
+<div class="block query">
+<div class="titleRow"><label for="query">查询序列 / 毛果杨登录号</label><div class="inline"><button class="link" id="demo">载入示例</button><button class="link" id="file" data-icon="file">导入文件</button></div></div>
+<div class="inputBox">
+<textarea id="query" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
+<div class="textFoot"><span id="count"></span><button id="clear" class="link" disabled>清空</button></div>
+</div>
+<p id="lookupHint" class="lookupHint" hidden></p>
+<p id="typeHint" class="warn" hidden></p>
+</div>
+<details id="params">
+<summary><span data-icon="settings">比对参数</span><span id="preview"></span></summary>
+<div class="fields">
+<label id="taskWrap" class="wide">核酸模式<select id="task"><option value="auto">自动选择</option><option value="blastn">标准 BLASTN</option><option value="blastn-short">短序列 BLASTN-short</option><option value="megablast">高相似度 MegaBLAST</option></select></label>
+<label class="wide">E 值上限<input id="ev" placeholder="自动" type="text" spellcheck="false"></label>
+<label>目标序列数上限<input id="targets" type="number" min="1" max="500" value="50"></label>
+<label>每条目标最多片段<input id="hsps" type="number" min="1" max="100" value="20"></label>
+<label class="wide check"><input id="filter" type="checkbox" checked>使用程序默认的低复杂度过滤设置</label>
+</div>
+<p>上限按每条查询计算。基因组库中一条染色体算一条目标序列。E 值留空即可使用自动值。</p>
+</details>
+</div>
+<div class="actions">
+<div id="error" role="alert" hidden></div>
+<button id="run" class="primary big" disabled><span data-icon="search"><span id="runLabel">开始比对</span></span><kbd>Ctrl ↵</kbd></button>
+<button id="stop" class="big" hidden>取消任务</button>
+</div>
+</aside>
+<section id="workspace" class="card">
+<div id="home" class="scroll"></div>
+<div id="gene" class="scroll" hidden></div>
+<div id="busy" hidden><div class="spinner"></div><h2 id="busyTitle"></h2><p id="timer"></p><p>任务在本机运行，可以随时取消。</p></div>
+<div id="results" hidden>
+<div id="resultHead">
+<div class="titleRow"><h2>比对结果 <span id="num"></span></h2><div class="inline"><button class="secondary" id="cas9Open" data-icon="target">Cas9 靶点设计</button><button class="secondary" id="export" data-icon="download">导出 TSV</button><button class="icon" title="返回参考库概览" aria-label="返回概览" data-icon="close" id="return"></button></div></div>
+<p id="desc"></p><p class="warn" style="margin-bottom:10px" id="revision" hidden>输入已更改。当前显示上一次的结果，请重新比对以更新。</p>
+<details id="warnings" hidden><summary>查看 BLAST 提示</summary><pre></pre></details>
+<div id="resultTabs" class="resultTabs" hidden>
+<button id="tabNuc" class="resultTab" aria-pressed="true">BLASTN 核酸比对 <span id="nucCount"></span></button>
+<button id="tabAa" class="resultTab" aria-pressed="false">TBLASTN 氨基酸比对 <span id="aaCount"></span></button>
+</div>
+<div id="aaInfo" hidden></div>
+<div class="tools" id="resultTools"><select id="qFilter" aria-label="选择查询"></select><input id="search" type="search" placeholder="搜索染色体、ID 或基因" aria-label="筛选结果"><select id="sort" aria-label="排序"><option value="score">得分优先</option><option value="expect">E 值优先</option><option value="pid">一致率优先</option><option value="cover">覆盖率优先</option><option value="pos">目标位置</option></select></div>
+</div>
+<div id="aaInvalid" class="invalidBox" hidden><h3>输入序列不是cds，无氨基酸结果</h3><p id="aaInvalidDetail"></p></div>
+<div class="scroll" id="tableArea"><table><thead><tr><th id="targetHead">目标 / 基因</th><th id="coordHead">命中位置</th><th title="相同的碱基或氨基酸占比对长度的比例">一致率</th><th title="该片段覆盖的查询区间占查询全长的比例">覆盖率</th><th>E 值</th><th>得分</th><th title="查看命中基因的蛋白结构域注释（本地离线）">结构域</th><th></th></tr></thead><tbody id="rows"></tbody></table><div id="empty" hidden></div></div>
+<div class="bottom" id="resultBottom"><span id="pageInfo"></span><div class="inline"><button id="prev" class="icon" data-icon="left" aria-label="上一页"></button><span id="page"></span><button id="next" class="icon" data-icon="right" aria-label="下一页"></button></div></div>
+</div>
+</section>
+</main>
+<footer><span id="appBuild"></span><span id="engineBuild"></span><span id="dbstat"></span><div class="space"></div><span data-icon="lock">序列仅在本机处理</span></footer>
+<dialog id="detail">
+<div class="titleRow modal"><h2>命中详情</h2><div class="inline"><button id="backHit" class="icon" data-icon="left" aria-label="上一条"></button><span id="which"></span><button id="nextHit" class="icon" data-icon="right" aria-label="下一条"></button><button class="icon" id="closeDetail" data-icon="close" aria-label="关闭"></button></div></div>
+<div class="scroll content">
+<div id="info"></div>
+<div class="titleRow"><h3>逐位比对</h3><button class="link" id="copyAln" data-icon="copy">复制比对</button></div>
+<pre id="align"></pre>
+<div class="titleRow"><h3 id="rawTitle"></h3><span id="strandInfo"></span></div>
+<div class="seqtools"><label id="around">两侧各延伸 <input id="flank" type="number" min="0" max="1000000" value="0"> bp</label><button id="getseq" class="primary">提取序列</button><button id="whole" class="secondary">完整序列</button></div>
+<p id="extractError" class="warn" hidden></p>
+<div id="extracted" hidden>
+<textarea readonly spellcheck="false" id="raw" aria-label="目标 FASTA 序列"></textarea>
+<div class="titleRow"><span id="rawCount"></span><div class="inline"><button class="link" id="copyRaw" data-icon="copy">复制 FASTA</button><button class="link" id="saveRaw" data-icon="download">保存 FASTA</button></div></div>
+</div>
+</div>
+</dialog>
+<dialog id="domainDialog">
+<div class="titleRow modal"><h2>蛋白结构域</h2><div class="inline"><span id="domainSource" class="badge">本地离线</span><button class="icon" data-close data-icon="close" aria-label="关闭"></button></div></div>
+<div class="scroll content" id="domainBody"></div>
+</dialog>
+<dialog id="cas9Dialog">
+<div class="titleRow modal"><h2>Cas9 靶点设计</h2><div class="inline"><span class="badge">内置 Cas9 选靶规则</span><button id="closeCas9" class="icon" data-close data-icon="close" aria-label="关闭"></button></div></div>
+<div class="scroll content cas9Content">
+<div id="cas9Form">
+<p class="note">按内置 <b>Cas9 选靶规则</b>，从完整 CDS 中筛选 NGG 靶点（19/20-bp 双池、19-bp 优先，排除 NGGG、TTTT、GC 异常及间距不足的位点），给出 19/20-bp 靶点综合评分（0–1，本地启发式）、CFD 脱靶风险（越高脱靶风险越大）、位点脱靶率，并预测在所选毛白杨基因组中命中/可敲掉的同源基因。脱靶初筛只使用毛白杨 741 或 GM15，<b>不使用毛果杨 v4.1</b>。</p>
+<div id="cas9Block" class="cas9Block"><b>模板来自毛果杨 v4.1（Potri. 基因），已锁定。</b><br>按课题规则，毛白杨 Cas9 选靶不能直接用毛果杨序列作模板。请改用毛白杨 741 / GM15 的 CDS；如在别处获得了毛白杨同源 CDS，可清空后手动输入，或点击下方“清空并手动输入毛白杨 CDS”。</div>
+<label for="cas9Seq">完整 CDS（ATG 起始、终止密码子结尾、长度 3 的倍数、无内部终止密码子）<textarea id="cas9Seq" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off" placeholder="粘贴毛白杨 741 / GM15 的完整 CDS 序列（可带 FASTA 标题行与换行）"></textarea></label>
+<p id="cas9SeqInfo" class="seqMeta"></p>
+<div class="casFormGrid">
+<label for="cas9Gene">基因名（引物命名用）<input id="cas9Gene" type="text" maxlength="60" placeholder="Gene" spellcheck="false"></label>
+<label for="cas9Targets">靶点数<select id="cas9Targets"><option value="2">2 个</option><option value="3" selected>3 个</option><option value="4">4 个</option></select></label>
+<label for="cas9Genome">脱靶初筛基因组<select id="cas9Genome"><option value="pt741" selected>毛白杨 741 基因组</option><option value="gm15">毛白杨 GM15（PTv2）基因组</option></select></label>
+</div>
+<p id="cas9Error" class="warn" hidden></p>
+<div class="casBtnRow"><button id="cas9Run" class="primary big" type="button">开始设计</button><button id="cas9Clear" class="secondary" type="button" hidden>清空并手动输入毛白杨 CDS</button></div>
+</div>
+<div id="cas9Busy" hidden><div class="spinner"></div><h3>正在设计 Cas9 靶点并做脱靶初筛…</h3><p>在所选毛白杨基因组中运行 BLASTN-short，并计算 CFD、脱靶率与同源基因预测。通常数秒完成。</p><button id="cas9Stop" class="secondary" hidden>取消设计</button></div>
+<div id="cas9Result" hidden></div>
+</div>
+</dialog>
+<dialog id="cdsNotice" class="small">
+<div class="titleRow modal"><h2>CDS 提示</h2><button class="icon" data-close data-icon="close" aria-label="关闭"></button></div>
+<div class="content"><p id="cdsNoticeText" class="noticeText"></p><button id="cdsNoticeOk" class="primary big" type="button">知道了</button></div>
+</dialog>
+<dialog id="addDB" class="small">
+<div class="titleRow modal"><h2>添加本地数据库</h2><button class="icon" data-icon="close" data-close aria-label="关闭"></button></div>
+<div class="content"><p>选择一个 FASTA 文件作为比对目标，支持 .fa、.fna、.faa、.fasta 及其 .gz 压缩文件。每条序列的第一个字段应为唯一 ID。</p>
+<label>数据库名称<input type="text" id="dbname" placeholder="留空使用文件名" maxlength="80"></label>
+<label>参考序列类型<select id="dbType"><option value="nt">核酸 · 基因组或 CDS</option><option value="aa">蛋白质 · 蛋白组</option></select></label>
+<p>索引保存在本机，建库完成后可重复使用。自行添加的库仅显示 FASTA 信息，不关联内置基因注释或结构域注释。</p>
+<button id="build" class="primary big" data-icon="file">选择文件并建库</button></div>
+</dialog>
+<dialog id="diagnostics" class="small">
+<div class="titleRow modal"><h2>本机自检</h2><button id="testDone" class="icon" data-close data-icon="close" aria-label="关闭"></button></div>
+<div class="content"><p>使用内置示例检查五个数据库、毛果杨登录号检索与转录本、结构域注释、CDS 自动翻译与 TBLASTN、Cas9 靶点设计、核酸和蛋白质比对、负链序列提取及临时建库。不会改动输入或已保存的结果。</p><pre id="diagnosis" aria-live="polite"></pre><button class="secondary" id="vc" hidden>打开微软官方运行库下载页</button></div>
+</dialog>
+<dialog id="guide">
+<div class="titleRow modal"><h2>使用说明</h2><button class="icon" data-icon="close" data-close aria-label="关闭"></button></div>
+<div class="scroll content">
+<h3>毛果杨 v4.1 默认参考库与 Potri. 登录号</h3>
+<p>软件默认选中「毛果杨 v4.1 · Nisqually-1」模式参考基因组。数据库下拉框中毛果杨单独置顶，全部毛白杨参考基因组（741、GM15）与 741 的 CDS/蛋白库放在另一组。毛白杨选靶与引物设计请遵循课题规则：不能用毛果杨 v4.1 代替毛白杨基因组。</p>
+<p>在查询框只输入一个毛果杨登录号（如 <b>Potri.001G473200</b>、<b>Potri.001G473200.1</b> 或 <b>Potri.T001500</b>），点击「检索基因」即可打开本地基因详情页，不运行 BLAST。只支持 Potri. 开头的毛果杨基因/转录本；其他基因组登录号不做本地检索。基因详情页默认选择「完整且最长的 CDS」；若 GFF 标注为 partial 没有完整 CDS，则显示最长 CDS 并明确标注不完整。可切换该基因的不同转录本，查看并复制 CDS/蛋白序列、查看结构域，或点「BLAST（自动输入 CDS）」把所选转录本 CDS 填回查询框并切回毛果杨核酸模式（提示“已自动输入cds”）。</p>
+<h3>按手头的序列选择</h3>
+<p>选择「核酸」或「蛋白质」并指定目标库，程序会匹配比对方式。可粘贴纯序列或多条 FASTA，每条记录的标题行以 &gt; 开头。RNA 的 U 会转为 T，序列中的空格和换行会被忽略。每次只提交同一种类型。</p>
+<table><thead><tr><th>查询</th><th>目标</th><th>程序</th><th>用途</th></tr></thead><tbody>
+<tr><td>核酸</td><td>基因组 / CDS</td><td>BLASTN + TBLASTN</td><td>完整 CDS 自动翻译后同屏给出核酸与蛋白比对</td></tr>
+<tr><td>核酸</td><td>基因组 / CDS</td><td>BLASTN</td><td>非 CDS 只做核酸比对</td></tr>
+<tr><td>蛋白质</td><td>基因组 / CDS</td><td>TBLASTN</td><td>在六框翻译结果中定位编码片段</td></tr>
+<tr><td>蛋白质</td><td>蛋白质</td><td>BLASTP</td><td>查找已注释的相似蛋白</td></tr>
+<tr><td>核酸</td><td>蛋白质</td><td>BLASTX</td><td>翻译查询后搜索蛋白库</td></tr></tbody></table>
+<h3>CDS 判定、自动翻译与 TBLASTN</h3>
+<p>在核酸模式对核酸库点击「开始比对」时，程序逐个判断每条查询是否为完整 CDS：仅含 A/T/C/G，以 ATG 起始，以 TAA/TAG/TGA 结尾，长度为 3 的倍数，且除末端终止密码子外没有内部终止密码子。完整 CDS 会自动翻译为氨基酸，并同时运行 BLASTN 与 TBLASTN；结果页上方可切换「BLASTN 核酸比对 / TBLASTN 氨基酸比对」，TBLASTN 页可展开查看翻译的氨基酸序列。</p>
+<p>若不是完整 CDS，不会自动翻译，BLASTN 仍照常运行；点击比对时按情况弹出提示：含 ATCG 以外字符 →“你看看这是cds吗？”；含内部终止密码子 →“该基因内部含有终止密码子，请检查序列”；没有 ATG 或终止密码子（或长度不是 3 的倍数）→“没有ATG或终止密码子”。此时 TBLASTN 页显示“输入序列不是cds，无氨基酸结果”。多条查询混合时，仅对其中完整 CDS 自动翻译并做 TBLASTN。</p>
+<h3>结构域查看</h3>
+<p>比对结果的每一行都有「结构域」按钮，毛果杨基因详情页也有「查看结构域」。结构域注释来自 NCBI 毛果杨 v4.1 蛋白 GenBank 记录中的 CDD/Pfam Region 注释，已随软件离线内置，不联网。毛果杨基因直接按基因/默认转录本查询；其他库命中只有在查询蛋白与已知毛果杨蛋白完全一致时，才会回退显示对应注释；自建库或未收录蛋白会明确提示。默认转录本的结构域按默认（完整且最长）CDS 的蛋白显示。</p>
+<h3>Cas9 靶点设计</h3>
+<p>在比对结果页顶部点「Cas9 靶点设计」打开设计窗口。粘贴毛白杨完整 CDS，选择 2–4 个靶点（默认 3）与脱靶初筛基因组（毛白杨 741 或 GM15），点击「开始设计」。每个靶点给出：综合评分（0–1，本地启发式，结合 GC、末端碱基等，不等同于 CRISPR-P 在线综合分）；CFD max/sum（Doench 2016 CFD，越高脱靶风险越大）；位点脱靶率（≤3 错配位点数 /（on-target + ≤3 错配位点数））；所选基因组中 0 错配完全一致的靶位点覆盖到的同源基因数与基因名（预测可敲掉同源基因）；以及接头引物、通用引物、二轮引物表，可复制或导出 TSV。若标题/查询来自毛果杨 Potri. 序列，窗口按课题规则锁定毛果杨模板并提示改换毛白杨 CDS。毛果杨 v4.1 不用于脱靶初筛。</p>
+<h3>如何选择参考库</h3>
+<p>默认毛果杨 v4.1（Nisqually-1，GCA_000002775.4）为模式参考基因组。三倍体毛白杨 clone 741 和 GM15（PTv2）是毛白杨的不同组装，放在单独分组，请按样本和坐标版本选择。741 与毛果杨的基因区间取自各自组装 GFF，GM15 的区间取自同组装 GTF 的转录本跨度。覆盖基因区间只说明位置重叠，不能单独证明功能或同源关系。自建库可通过概览中的按钮在资源管理器中查看。</p>
+<h3>理解结果与坐标</h3>
+<p>一行代表一个局部比对片段（HSP）。同一个基因可能因内含子产生多行。E 值越小，随机观察到相似匹配的期望次数越少。得分为 bit score。查询覆盖率按单个片段计算，未合并其他片段。BLASTN/TBLASTN 的目标坐标均按核酸 bp 计；TBLASTN 的查询坐标和逐位比对为氨基酸，目标阅读框以 +/− 显示。</p>
+<p>所有坐标都从 1 开始，含两端。目标起点大于终点表示负链。BLASTX 的查询坐标为核酸坐标。负链 DNA 按命中方向提取，延伸区间自动截到序列边界。</p>
+<h3>参数与文件</h3>
+<p>自动模式下，批次中有短于 30 nt 的核酸查询时，BLASTN 使用 blastn-short。BLASTP 遇到短于 30 aa 的查询也使用短序列模式。短模式的默认 E 值上限为 1000，其他为 1e-5，可手动设置。一次最多 100 条，每条最多 10 万字符，总计最多 100 万字符。导出 TSV 保留当前页签的筛选结果，包含坐标、注释和比对序列。</p>
+<p>比对由本地 <span id="engineAbout"></span> 完成。适用于 Windows 10 / 11 x64。请先将整个文件夹解压，再运行 PoplarBLAST.exe。应用已关闭使用情况报告，可离线使用。</p>
+</div></dialog>
+<div id="toast" hidden role="status"></div>
+<script src="lengths.js"></script><script src="app.js"></script>
+</body></html>
