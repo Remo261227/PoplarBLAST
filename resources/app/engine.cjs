@@ -3,14 +3,12 @@ const fs=require('node:fs');
 const fsp=fs.promises;
 const path=require('node:path');
 const os=require('node:os');
-const {randomUUID,createHash}=require('node:crypto');
+const {randomUUID}=require('node:crypto');
 const {spawn}=require('node:child_process');
 const {createGunzip}=require('node:zlib');
 const {Readable}=require('node:stream');
 const {pipeline}=require('node:stream/promises');
 const {DatabaseSync}=require('node:sqlite');
-const cas9=require('./cas9.cjs');
-const cfd=require('./cfd.json');
 const builtins=['pt741','gm15','ptr','cds','pep'];
 const tools=['blastn','tblastn','blastp','blastx','blastdbcmd','makeblastdb'];
 const fields='6 qseqid saccver pident length qstart qend sstart send evalue bitscore qlen slen qframe sframe mismatch gaps qseq sseq stitle';
@@ -136,124 +134,6 @@ class Blast {
    }
   }finally{sql?.close()}
   return {rows,warning,threads:this.threads};
- }
- async searchPair(data,signal){
-  const {aaQueries,...rest}=data;
-  const nucleotide=await this.search({...rest,tool:'blastn'},signal);
-  let translated=null,map=[];
-  if(Array.isArray(aaQueries)&&aaQueries.length){
-   expect(aaQueries.every(q=>q&&typeof q.aa==='string'&&inRange(q.index,0,999)),'翻译查询格式有误。');
-   translated=await this.search({...rest,tool:'tblastn',task:'tblastn',sequences:aaQueries.map(q=>q.aa)},signal);
-   map=aaQueries.map(q=>q.index);
-  }
-  return {nucleotide,translated,map,threads:this.threads};
- }
- normalizePotri(raw){
-  const s=String(raw||'').trim();
-  const m=s.match(/^(potri)\.(?:(\d{3})g(\d{6})|(t)(\d{6}))(?:\.(\d+))?$/i);
-  if(!m)return null;
-  const gene=m[2]?`Potri.${m[2]}G${m[3]}`:`Potri.T${m[5]}`;
-  return {gene,transcript:m[6]?`${gene}.${m[6]}`:null};
- }
- lookup(raw){
-  const parsed=this.normalizePotri(raw);
-  if(!parsed)return {found:false,error:'仅支持 Potri. 开头的毛果杨基因名或转录本号，例如 Potri.001G473200 或 Potri.001G473200.1。'};
-  const sql=new DatabaseSync(path.join(this.refs,'genes.sqlite'),{readOnly:true});
-  try{
-   const rows=sql.prepare('SELECT id,gene,protein,product,cds,cds_len,aa,aa_len,complete,selected,strand,chr,lo,hi,gff_partial FROM transcript WHERE gene=? ORDER BY selected DESC,complete DESC,cds_len DESC,id').all(parsed.gene);
-   if(!rows.length)return {found:false,gene:parsed.gene,error:`未找到毛果杨基因 ${parsed.gene}。`};
-   const picked=parsed.transcript?rows.find(r=>r.id===parsed.transcript):(rows.find(r=>r.selected===1)||rows[0]);
-   if(!picked)return {found:false,gene:parsed.gene,error:`基因 ${parsed.gene} 下未找到转录本 ${parsed.transcript}。`};
-   const meta=sql.prepare('SELECT g.id AS contig,g.lo,g.hi,g.strand,g.acc,c.alias FROM gene g LEFT JOIN contig c ON c.id=g.id WHERE g.name=? LIMIT 1').get(parsed.gene)||{};
-   const summary=r=>({
-    id:r.id,protein:r.protein,product:r.product,cdsLen:r.cds_len,aaLen:r.aa_len,
-    complete:!!r.complete,selected:r.id===picked.id,gffPartial:!!r.gff_partial,
-    cds:r.cds,aa:r.aa,chr:r.chr,strand:r.strand
-   });
-   return {
-    found:true,gene:parsed.gene,contig:meta.contig||picked.chr,chr:meta.alias||meta.contig||picked.chr,
-    lo:meta.lo??picked.lo,hi:meta.hi??picked.hi,strand:meta.strand||picked.strand,acc:meta.acc||'',
-    selectedId:picked.id,transcript:{...summary(picked)},
-    transcripts:rows.map(summary)
-   };
-  }finally{sql.close()}
- }
- domains(data={}){
-  const sql=new DatabaseSync(path.join(this.refs,'genes.sqlite'),{readOnly:true});
-  try{
-   let tx=null,gene=data.gene||null,protein=data.protein||null;
-   if(data.transcript)tx=sql.prepare('SELECT id,gene,protein,aa_len FROM transcript WHERE id=?').get(data.transcript);
-   else if(gene)tx=sql.prepare('SELECT id,gene,protein,aa_len FROM transcript WHERE gene=? AND selected=1 LIMIT 1').get(gene);
-   if(tx){gene=tx.gene;protein=tx.protein;}
-   const select='SELECT name,acc,description,start,end,hmm_from,hmm_to,i_evalue,score,protein,gene FROM domains';
-   const pack=rows=>rows.map(r=>({
-    name:r.name,acc:r.acc||'',description:r.description||'',start:r.start,end:r.end,
-    hmmFrom:r.hmm_from,hmmTo:r.hmm_to,iEvalue:r.i_evalue,score:r.score,protein:r.protein,gene:r.gene
-   }));
-   let rows=[],label='',fallback=false;
-   if(protein){
-    rows=sql.prepare(select+' WHERE source=? AND protein=? ORDER BY start,name').all('ptr',protein);
-    if(rows.length)label=`${gene||''}${gene?' · ':''}${protein}`;
-   }
-   if(!rows.length&&gene){
-    rows=sql.prepare(select+' WHERE source=? AND gene=? ORDER BY protein,start,name').all('ptr',gene);
-    if(rows.length)label=gene;
-   }
-   if(!rows.length&&typeof data.aa==='string'&&/^[A-Z*]+$/i.test(data.aa)){
-    const aa=data.aa.toUpperCase();
-    const hash=createHash('sha256').update(aa,'utf8').digest('hex');
-    const hit=sql.prepare('SELECT ps.gene AS gene,ps.protein AS protein FROM protein_seq ps WHERE ps.source=? AND ps.seq_hash=? LIMIT 1').get('ptr',hash);
-    if(hit){
-     rows=sql.prepare(select+' WHERE source=? AND protein=? ORDER BY start,name').all('ptr',hit.protein);
-     if(rows.length){label=`查询蛋白匹配到 ${hit.gene} · ${hit.protein}`;gene=hit.gene;protein=hit.protein;fallback=true;}
-    }
-   }
-   return {
-    found:rows.length>0,gene,protein,label,fallback,aaLen:tx?.aa_len||null,
-    source:'NCBI CDD/Pfam Region 注释（本地离线）',domains:pack(rows),
-    message:rows.length?'':'本地结构域注释库未收录该蛋白的结构域信息。'
-   };
-  }finally{sql.close()}
- }
- async cas9(data,signal){
-  const {seq,gene,targets=3,genome='pt741'}=data||{};
-  const upper=String(seq||'').toUpperCase();
-  expect(upper.length>=30&&upper.length<=20000&&/^[ACGT]+$/.test(upper),'Cas9 靶点设计需要 30–20,000 bp 且仅含 A/T/C/G 的 CDS 序列。');
-  expect(['pt741','gm15'].includes(genome),'脱靶初筛仅支持内置毛白杨 741 或 GM15 基因组（不使用毛果杨 v4.1 替代）。');
-  const result=cas9.design(upper,{gene,targets});
-  const total19=result.pools['19bp'].length,total20=result.pools['20bp'].length;
-  const {fasta}=cas9.buildOfftargetQueries(result.targets);
-  const {dir}=this.target(genome);
-  const fmt='6 qseqid sseqid pident length mismatch gapopen qstart qend sstart send evalue bitscore sstrand qseq sseq';
-  const args=['-db','ref','-query','-','-num_threads',String(this.threads),'-task','blastn-short','-word_size','7','-evalue','10','-max_target_seqs','500','-outfmt',fmt];
-  let warning='';
-  try{
-   const out=await this.execute('blastn',args,dir,{signal,text:fasta,maxBytes:32*1024*1024});
-   warning=out.warning;
-   const sql=new DatabaseSync(path.join(this.refs,'genes.sqlite'),{readOnly:true});
-   try{
-    const genesStmt=sql.prepare('SELECT name,acc,strand,lo,hi FROM gene WHERE id=? AND lo<=? AND hi>=? ORDER BY lo');
-    const aliasStmt=sql.prepare('SELECT alias FROM contig WHERE id=?');
-    const geneLookup=(sseqid,lo,hi)=>genesStmt.all(sseqid,hi,lo).map(g=>({
-     name:g.name,acc:g.acc,strand:g.strand,lo:g.lo,hi:g.hi,chr:aliasStmt.get(sseqid)?.alias||sseqid
-    }));
-    cas9.summarizeOfftargets(out.out,result.targets,cfd,geneLookup);
-   }finally{sql.close()}
-   const noHit=result.targets.filter(t=>!t.ontargetHits).length;
-   if(noHit===result.targets.length)result.warnings.push('脱靶 BLAST 完成，但未在所选基因组中找到完全一致的靶序列；请确认序列来源与所选基因组。');
-   result.offtarget={done:true,genome,genomeName:genome==='pt741'?'毛白杨 741 基因组':'毛白杨 GM15（PTv2）基因组',warning};
-  }catch(e){
-   if(signal?.aborted)throw e;
-   for(const t of result.targets){t.cfdMax=null;t.cfdSum=null;t.offtargetSiteRatePct=null;t.homologCount=null;t.homologGenes=[];}
-   result.offtarget={done:false,error:e.message};
-   result.warnings.push('脱靶 BLAST 初筛失败：'+e.message);
-  }
-  for(const pool of ['19bp','20bp']){
-   const list=result.pools[pool].sort((a,b)=>a.rankInPool-b.rankInPool);
-   result.pools[pool]=list.slice(0,200);
-  }
-  result.poolTotals={'19bp':total19,'20bp':total20};
-  return result;
  }
  async extract(data,signal){
   const {key,id,lo,hi,reverse}=data,{dir,prot}=this.target(key);

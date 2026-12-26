@@ -6,7 +6,7 @@ const {pathToFileURL}=require('node:url');
 const {Blast,needRuntime}=require('./engine.cjs');
 const {diagnose}=require('./diagnostic.cjs');
 const html=path.join(__dirname,'ui','index.html');
-const title='PoplarBLAST 杨树 BLAST';
+const title='毛白杨 BLAST';
 const version=require('./package.json').version;
 const publicRuntime='https://learn.microsoft.com/zh-cn/cpp/windows/latest-supported-vc-redist?view=msvc-170';
 const dataRoot=path.resolve(__dirname,'..');
@@ -21,7 +21,7 @@ function runtimeReady(engine){
 function launch(engine){
  const size=screen.getPrimaryDisplay().workAreaSize;
  const win=new BrowserWindow({
-   title:title+' '+version,width:Math.min(1340,size.width-24),height:Math.min(890,size.height-20),
+   title:title+' 1.2',width:Math.min(1340,size.width-24),height:Math.min(890,size.height-20),
    minWidth:Math.min(890,size.width),minHeight:Math.min(620,size.height),
    backgroundColor:'#f4f7f4',show:false,autoHideMenuBar:true,
    icon:path.join(__dirname,process.platform==='win32'?'leaf.ico':'leaf.png'),
@@ -58,14 +58,10 @@ function launch(engine){
    if(job)return;
    switch(op){
     case 'ready':
-      post('ready',{appVersion:version,blastVersion:'2.17.0+',databases:engine.list()});
+      post('ready',{appVersion:version.replace(/\.0$/,''),blastVersion:'2.17.0+',databases:engine.list()});
       try{engine.check()}catch(e){post('error',{message:e.message});return}
       if(!runtimeReady(engine))post('error',{message:needRuntime+' 请点右上角「自检」查看下载入口。'});
       return;
-    case 'lookup':
-      post('lookup',{reqId:d.reqId,...engine.lookup(d.query)});return;
-    case 'domains':
-      post('domains',{reqId:d.reqId,...engine.domains(d)});return;
     case 'runtime':
       await shell.openExternal(publicRuntime);return;
     case 'test':
@@ -92,8 +88,6 @@ function launch(engine){
    }
    if(!runtimeReady(engine))throw new Error(needRuntime+' 点击「自检」查看下载入口。');
    if(op==='search')await run('results',signal=>engine.search(d,signal));
-   if(op==='searchPair')await run('pair',signal=>engine.searchPair(d,signal));
-   if(op==='cas9')await run('cas9',signal=>engine.cas9(d,signal));
    if(op==='extract')await run('sequence',signal=>engine.extract(d,signal));
    if(op==='add'){
     const file=await showFile(true);

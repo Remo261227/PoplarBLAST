@@ -42,33 +42,6 @@ async function diagnose(engine,signal,update,full=false){
    expect(sequence===(key==='pep'?aa:dna),label+'提取序列与示例不符。');
    pass(label);
   }
-  progress('正在验证毛果杨本地基因检索与默认转录本…');
-  const gene=engine.lookup('Potri.001G473200');
-  expect(gene.found&&gene.gene==='Potri.001G473200'&&gene.selectedId==='Potri.001G473200.1','毛果杨基因检索未通过核对。');
-  expect(gene.transcript?.complete===true&&gene.transcript.cdsLen===1317&&gene.transcript.aaLen===438,'毛果杨默认转录本 CDS 不完整或长度异常。');
-  expect(gene.transcript.cds.startsWith('ATG')&&gene.transcript.aa.startsWith('M'),'毛果杨默认转录本序列异常。');
-  const shortTx=engine.lookup('Potri.T121000');
-  expect(shortTx.found&&shortTx.transcripts.length>=1,'Potri.T 登录号检索未通过核对。');
-  pass('毛果杨 Potri. 登录号检索与默认最长完整 CDS');
-  progress('正在验证毛果杨结构域注释…');
-  const dom=engine.domains({gene:'Potri.T121000'});
-  expect(dom.found&&dom.domains.length>=2&&dom.domains.some(d=>d.name==='FRQ1')&&dom.domains.some(d=>d.name==='ZZ'),'毛果杨本地结构域注释未通过核对。');
-  pass('毛果杨结构域注释（'+dom.domains.length+' 个结构域）');
-  progress('正在验证完整 CDS 自动翻译与 BLASTN+TBLASTN 双结果…');
-  const {sequence:cdsSeq}=await engine.extract({key:'cds',id:'GWHTBJCQ000002',lo:1,hi:1308,reverse:false},signal);
-  const {sequence:aaSeq}=await engine.extract({key:'pep',id:'GWHPBJCQ000002',lo:1,hi:435,reverse:false},signal);
-  expect(cdsSeq.length===1308&&cdsSeq.startsWith('ATG')&&cdsSeq.endsWith('TAG')&&aaSeq.length===435,'完整 CDS 示例提取失败。');
-  const pair=await engine.searchPair({...params,key:'ptr',task:'blastn',targets:10,hsps:10,sequences:[cdsSeq],aaQueries:[{index:0,aa:aaSeq}]},signal);
-  expect(pair.nucleotide?.rows?.length>0&&pair.translated?.rows?.length>0,'BLASTN+TBLASTN 双结果为空。');
-  expect(pair.map?.length===1&&pair.map[0]===0,'TBLASTN 查询编号映射异常。');
-  expect(pair.translated.rows.some(r=>r[20]?.some(s=>s[0]==='Potri.001G473200')),'TBLASTN 未命中毛果杨同源基因。');
-  pass('完整 CDS 自动翻译与 BLASTN+TBLASTN 双结果');
-  progress('正在验证 Cas9 靶点设计与脱靶初筛…');
-  const cas=await engine.cas9({seq:cdsSeq,gene:'SelfTest',targets:2,genome:'pt741'},signal);
-  expect(cas.targets.length===2&&cas.offtarget?.done===true,'Cas9 靶点设计或脱靶初筛失败。');
-  expect(cas.targets.every(t=>typeof t.ontargetHeuristic==='number'&&t.cfdMax!=null&&t.cfdSum!=null&&t.offtargetSiteRatePct!=null&&t.homologCount>=1),'Cas9 靶点评分、脱靶率或同源基因预测缺失。');
-  expect(cas.targets.every(t=>t.adapterF&&t.adapterR&&t.promoter),'Cas9 引物或启动子分配缺失。');
-  pass('Cas9 靶点设计、评分、脱靶率与同源基因预测（'+cas.targets.length+' 个靶点）');
   progress('正在检查临时建库…');
   const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'PoplarTest-'));
   try{
