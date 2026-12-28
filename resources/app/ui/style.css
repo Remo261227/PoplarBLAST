@@ -326,3 +326,13 @@ dialog.wide{width:min(1080px,96vw)}
 #primerResult .casActions{flex-wrap:wrap}
 #primerResult .check{display:flex;align-items:center;gap:6px}
 #heatDialog .fields label{font-size:13px}
+#aboutDialog{width:min(720px,92vw);max-height:88vh}
+#aboutDialog>.titleRow{flex:none}
+#aboutDialog .scroll{flex:1 1 auto;min-height:0;overflow:auto}
+#aboutDialog .aboutSec{margin-bottom:12px}
+#aboutDialog h3{font-size:15px;color:#10664f;margin:14px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+#aboutDialog .aboutSec:first-child h3{margin-top:0}
+#aboutDialog p{font-size:14px;line-height:1.8;margin:6px 0 8px}
+#aboutDialog ul{margin:4px 0 8px;padding-left:20px}
+#aboutDialog li{font-size:13.5px;line-height:1.8;margin:4px 0}
+#aboutFoot{flex:none;display:flex;gap:10px;justify-content:flex-end;padding:12px 24px 14px;border-top:1px solid var(--line);background:#fff}
