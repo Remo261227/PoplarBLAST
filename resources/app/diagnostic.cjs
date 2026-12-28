@@ -139,6 +139,41 @@ async function diagnose(engine,signal,update,full=false){
   const ck=await engine.primerCheck({seqF:dsn.pairs[0].seqF,seqR:dsn.pairs[0].seqR},signal);
   expect(ck.ok&&ck.primers?.F?.tm>40&&ck.primers?.R?.tm>40,'引物热力学校验失败。');
   pass('v1.4 载体方案/primer3 引物设计/热力学校验');
+  progress('正在验证 v1.4.2 特异性同序列配对、有效酶对加尾、同源 HSP 合并与热图说明…');
+  const primerMod=require('./primer.cjs');
+  const pairHits=primerMod._internal.pairSpecificityHits;
+  const mkPh=(sseqid,strand,start,end)=>({sseqid,chrAlias:sseqid,strand,start,end,mismatches:0,threePrimeMismatches:0,pident:100,alen:end-start+1});
+  const crossChr=pairHits([mkPh('chrA','plus',100,120)],[mkPh('chrB','minus',400,420)],40,2000);
+  expect(crossChr.length===0,'v1.4.2 跨染色体 F/R 命中仍被拼成扩增产物。');
+  const sameChr=pairHits([mkPh('chrA','plus',100,120)],[mkPh('chrB','minus',400,420),mkPh('chrA','minus',400,420)],40,2000);
+  expect(sameChr.length===1&&sameChr[0].sseqid==='chrA'&&sameChr[0].productLength===321,'v1.4.2 同染色体合法产物配对异常。');
+  const vsTail=await engine.vectorScheme({vectorId:'pGreenII-0800',insertSeq:'ATG'+'GGAGAGGAAGAAGAAGAAGAAGAG'+'TAA',pair:{seqF:'ATCGATCGATCG',seqR:'CGATCGATCGTA'}});
+  expect(vsTail.ok&&vsTail.pairs.length>0&&vsTail.tails,'v1.4.2 有效载体加尾建议缺失。');
+  expect(vsTail.tails.fwdEnzyme===vsTail.pairs[0].fwd&&vsTail.tails.revEnzyme===vsTail.pairs[0].rev&&vsTail.tails.fullF===vsTail.tails.tailF+'ATCGATCGATCG','v1.4.2 加尾酶对未采用筛选通过的有效酶对。');
+  expect(primerMod._internal.selectEnzymePair([],[],null,3000).pair===null,'v1.4.2 无有效酶对时仍返回加尾酶对。');
+  const homMod=require('./homolog.cjs');
+  const fakeSql={prepare:()=>({get:()=>null})};
+  const mkPepRow=(sub,qstart,qend,sstart,send,pident,aln,qlen,slen,evalue,bits)=>{
+   const r=new Array(19).fill('0');
+   r[0]='Q1';r[1]=sub;r[2]=String(pident);r[3]=String(aln);r[4]=String(qstart);r[5]=String(qend);r[6]=String(sstart);r[7]=String(send);r[8]=evalue;r[9]=String(bits);r[10]=String(qlen);r[11]=String(slen);
+   r[18]='OriGeneID='+sub+' Gene=G_'+sub+' mRNA=T_'+sub+' Protein='+sub;
+   return r;
+  };
+  const mHits=homMod._internal.parsePepRows([
+   mkPepRow('P1',1,100,50,149,90,100,200,300,'1e-30',100),
+   mkPepRow('P1',80,180,120,200,80,101,200,300,'1e-20',80),
+   mkPepRow('P2',10,50,10,50,95,41,200,200,'1e-10',60)
+  ],fakeSql);
+  expect(mHits.length===2&&mHits.every((h,idx)=>h.rank===idx+1),'v1.4.2 同源 HSP 未按蛋白合并或 rank 不连续。');
+  const p1Merged=mHits.find(h=>h.subjectId==='P1');
+  expect(p1Merged&&p1Merged.hspCount===2&&Math.abs(p1Merged.queryCoveragePct-90)<0.01,'v1.4.2 合并 HSP 的查询覆盖度区间并集不正确（期望 90%）。');
+  const ptrRow1=mkPepRow('Potri.001G000400.5',1,56,1,56,100,56,56,56,'2e-30',120);
+  ptrRow1[18]='OriGeneID=Potri.001G000400.v4.1 OriID=Potri.001G000400.5 Gene=PNT51873.1 Chr=Chr01 Loc=13697-17702';
+  const ptrParsed=homMod._internal.parsePtrRows([ptrRow1],fakeSql);
+  expect(ptrParsed.length===1&&ptrParsed[0].gene==='Potri.001G000400'&&ptrParsed[0].proteinId==='PNT51873.1'&&ptrParsed[0].lo===13697&&ptrParsed[0].hi===17702,'v1.4.2 毛果杨 ptr_pep 行解析与无注释回退失败。');
+  const hmNotes=(hm0.notes||[]).join(' ');
+  expect(hmNotes.includes('4,770')&&hmNotes.includes('8,933')&&hmNotes.includes('不表达')&&hmNotes.includes('不是统一来源'),'v1.4.2 热图数据来源/缺失含义/未映射缺口说明缺失。');
+  pass('v1.4.2 引物同序列配对与加尾酶对、同源 HSP 合并覆盖度、热图数据口径说明');
   if(full){
    progress('正在验证 v1.4 引物特异性与同源分析（较慢）…');
    const sp=await engine.primerSpecificity({pairs:[dsn.pairs[0]],genome:'ptr_cds',productMin:100,productMax:1000},signal);

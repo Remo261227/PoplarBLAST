@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PoplarBLAST 杨树 BLAST 1.4.1 · 毛果杨 / 毛白杨</title>
+<title>PoplarBLAST 杨树 BLAST 1.4.2 · 毛果杨 / 毛白杨</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -125,6 +125,10 @@
 <div class="titleRow modal"><h2>CDS 提示</h2><button class="icon" data-close data-icon="close" aria-label="关闭"></button></div>
 <div class="content"><p id="cdsNoticeText" class="noticeText"></p><button id="cdsNoticeOk" class="primary big" type="button">知道了</button></div>
 </dialog>
+<dialog id="primerRuleDialog" class="small">
+<div class="titleRow modal"><h2>引物设计项目规则</h2><button class="icon" data-close data-icon="close" aria-label="关闭"></button></div>
+<div class="content"><p class="noticeText">项目规则：毛白杨不得直接用毛果杨 v4.1 作模板；三倍体杂合存在多拷贝，结果需容忍多拷贝；knat2/6b 书写全名；NAC43 不调控 KNAT7；计算候选不等于实验验证。引物命名只作建议，不写用户 Excel；重名先核对序列，设计第 3 套前先确认前面的扩增情况。</p><button id="primerRuleOk" class="primary big" type="button">知道了</button></div>
+</dialog>
 <dialog id="addDB" class="small">
 <div class="titleRow modal"><h2>添加本地数据库</h2><button class="icon" data-icon="close" data-close aria-label="关闭"></button></div>
 <div class="content"><p>选择一个 FASTA 文件作为比对目标，支持 .fa、.fna、.faa、.fasta 及其 .gz 压缩文件。每条序列的第一个字段应为唯一 ID。</p>
@@ -149,6 +153,7 @@
 <p>3. <b>本地预测仅为初筛参考</b>：Cas9 脱靶初筛基于本地 BLAST-short（只统计 ≤3 错配且仅 NGG PAM，可能漏掉 bulge 等位点），位点脱靶率是初筛位点占比而非真实脱靶概率；引物候选、特异性与同源分析同样只是计算预测，不能替代湿实验验证。</p>
 <p>4. <b>注释覆盖有限</b>：结构域与完整转录本/CDS 注释主要来自毛果杨 v4.1；毛白杨命中大多不显示结构域，不代表该蛋白没有相应结构域；DEG/启动子/载体注释来源于内置本地库，请核对版本与适用条件。</p>
 <p>5. <b>完全离线运行，结果请及时保存</b>：软件不会上传任何序列；关闭后不保留历史比对记录，请及时导出 TSV/FASTA/PNG；自建库与个人设置保存在本机 %LOCALAPPDATA%\PoplarBLAST 目录。</p>
+<p>6. <b>热图 / 同源 / 载体结果仅作解释参考</b>：DEG 热图数值为差异表达 log2FC 而非统一原始表达矩阵，空值 / 灰色不等于“不表达”；同源命中按蛋白条目合并 HSP，命中数不等于不同同源基因数，序列相似与排名不能直接证明正交同源或功能等价；载体酶切与加尾方案为计算预测，正式克隆前需湿实验核对。</p>
 
 <h3>毛果杨 v4.1 默认参考库与 Potri. 登录号</h3>
 <p>软件默认选中「毛果杨 v4.1 · Nisqually-1」模式参考基因组。数据库下拉框中毛果杨单独置顶，全部毛白杨参考基因组（741、GM15）与 741 的 CDS/蛋白库放在另一组。毛白杨选靶与引物设计请遵循课题规则：不能用毛果杨 v4.1 代替毛白杨基因组。</p>
@@ -184,6 +189,7 @@
 <tr><td>v1.3.1</td><td>rxy</td><td>修复 Cas9 毛果杨模板锁绕过、非 NGG PAM 混入脱靶统计、结构域 isoform 错配、CDS 无效字符提示与不完整 CDS 标注、非毛果杨库结构域空态说明，并同步最终版 genes.sqlite。</td></tr>
 <tr><td>v1.4.0</td><td>rxy</td><td>扩展毛果杨 v4.1 CDS / 蛋白质 / mRNA 与拟南芥 TAIR10 蛋白质库（含 11 个转录组 DEG 数据集）；新增登录号批量查询（简写、别名、候选下拉）、本地同源分析、引物设计（参数预设、热力学与特异性筛查、载体克隆方案、引物校验）、DEG 热图（矩阵绘制、聚类、归一化、色板、导出 PNG/TSV）、首次使用用途与限制说明弹窗；CDS 判定顺序调整：先判断是否缺少 ATG 或终止密码子并提示“没有ATG或终止密码子”，通过后再判断序列内部终止密码子（保留原提示“该基因内部含有终止密码子，燕子博士曾被坑过”）。<b>感谢 xyh 的贡献。</b></td></tr>
 <tr><td>v1.4.1</td><td>rxy</td><td>顶部仅保留「使用说明」入口（移除独立「关于」按钮）；首次启动自动弹出「使用说明」弹窗并保留 settings.json 已读标记（introSeen）；「使用说明」弹窗宽度调整为原宽度的 105%（882px，min(882px, 96vw)，自适应不超出窗口可视范围）；弹窗内新增「关于我们」按钮，点击打开独立的「关于我们」弹窗（已依据导师主页与公开资料扩写为团队与依托单位、研究方向、科研项目与代表作、人才培养与软件介绍四小节，支持内部滚动，招生信息置于第一节，保留邮箱与主页链接）。</td></tr>
+<tr><td>v1.4.2</td><td>rxy</td><td>修复引物特异性跨参考序列拼接产物问题；修复热图聚类返回嵌套索引导致的行列错位、自定义矩阵空字段被删除导致的列左移；热图改为零点居中对称色板，画布内置数值色标与缺失值图例，行 / 列标签按文本宽度完整显示不再硬截断，缺失值距离按共同有效维度归一化，归一化对全空行 / 列与含缺失值不再产生 NaN；同源结果按蛋白条目合并多个 HSP，展示合并一致率、覆盖度与 HSP 数，并区分蛋白条目数与不同基因数；载体自动加尾仅采用筛选通过的有效酶对；引物设计项目规则移至窗口右上角徽标、点击查看（正文不再展开显示）；DEG 热图基因输入框补充独立边框与聚焦样式；同源分析支持在表单及结果区自选目标基因组（毛白杨 741 / 毛果杨 v4.1 / 拟南芥 TAIR10 对应蛋白库）并继续分析；补充内置 DEG 热图的数据来源、空值含义与 4,770 个基因标识 / 8,933 行记录未映射缺口的透明说明。</td></tr>
 </tbody></table>
 </div>
 <div id="guideAckBar" hidden><button id="guideAck" class="primary" type="button" style="width:100%;height:44px;font-size:15px">我已了解，开始使用</button></div></dialog>
@@ -247,7 +253,16 @@
 <div class="scroll content">
 <div class="fields">
 <label>登录号 / 基因名<input id="homologQuery" type="text" spellcheck="false" placeholder="Potri.001G473200"></label>
-<label>最大命中数<select id="homologMax"><option value="5">5 个</option><option value="10" selected>10 个</option><option value="20">20 个</option></select></label>
+<label title="单次 BLASTP 检索目标序列上限；结果按蛋白条目合并同一蛋白的多个 HSP 展示">最大命中数<select id="homologMax"><option value="5">5 个</option><option value="10" selected>10 个</option><option value="20">20 个</option></select></label>
+</div>
+<div id="homologTopDbBar" style="margin:6px 0 4px">
+<p style="font-size:13px;font-weight:600;margin-bottom:4px">目标基因组（对应蛋白库，可多选）</p>
+<div class="inline" style="flex-wrap:wrap;gap:14px">
+<label style="display:flex;align-items:center;gap:5px;font-weight:500"><input type="checkbox" class="homologTopDb" name="homologDb" value="pep" checked>毛白杨 741（蛋白库）</label>
+<label style="display:flex;align-items:center;gap:5px;font-weight:500"><input type="checkbox" class="homologTopDb" name="homologDb" value="ptr_pep">毛果杨 v4.1（蛋白库）</label>
+<label style="display:flex;align-items:center;gap:5px;font-weight:500"><input type="checkbox" class="homologTopDb" name="homologDb" value="ath_pep" checked>拟南芥 TAIR10（蛋白库）</label>
+</div>
+<p class="note" style="margin-top:4px">分别对应毛白杨 741、毛果杨 v4.1、拟南芥 TAIR10 参考基因组的蛋白库；本地无 GM15 独立蛋白库，故不提供 GM15 选项。</p>
 </div>
 <div class="casBtnRow">
 <button id="homologRun" class="primary big" type="button" style="flex:1">运行同源分析</button>
@@ -258,7 +273,7 @@
 </div>
 </dialog>
 <dialog id="primerDialog" class="wide">
-<div class="titleRow modal"><h2>引物设计</h2><button class="icon" data-close data-icon="close" aria-label="关闭"></button></div>
+<div class="titleRow modal"><h2>引物设计</h2><div class="inline"><span class="badge" id="primerRuleBadge" role="button" tabindex="0" title="点击查看项目规则" style="cursor:pointer">项目规则</span><button class="icon" data-close data-icon="close" aria-label="关闭"></button></div></div>
 <div class="tabs" id="primerTabs">
 <button id="tabPrimer" data-primer-tab="panelPrimer" aria-pressed="true">引物设计</button>
 <button id="tabVector" data-primer-tab="panelVector" aria-pressed="false">载体与克隆</button>
@@ -307,7 +322,6 @@
 <button id="primerRun" class="primary big" type="button" style="flex:1">开始设计</button>
 <button id="primerStop" class="secondary" type="button" hidden>取消</button>
 </div>
-<div id="primerRuleNote" class="cas9Block">项目规则：毛白杨不得直接用毛果杨 v4.1 作模板；三倍体杂合存在多拷贝，结果需容忍多拷贝；knat2/6b 书写全名；NAC43 不调控 KNAT7；计算候选不等于实验验证。引物命名只作建议，不写用户 Excel；重名先核对序列，设计第 3 套前先确认前面的扩增情况。</div>
 <div id="primerResult"></div>
 </div>
 <div id="panelVector" hidden>
@@ -356,13 +370,14 @@
 <button id="heatLoad" class="primary" type="button">加载矩阵</button>
 <button id="heatTop50" class="secondary" type="button">取该数据集 Top 50</button>
 </div>
+<p class="note">热图矩阵值来自 ptr_deg 差异表达统计的 log2FC，<b>不是</b>统一来源的原始表达量矩阵；不同数据集 / 列可能涉及不同物种、材料、处理与实验设计。无 DEG 记录的空值 / 灰色单元格只代表本地未收录该基因在该比较下的差异表达记录（可能未达显著阈值、未检测到或未映射），<b>不能直接解释为“不表达”</b>。另有 4,770 个未匹配 ptr_gene 的基因标识（对应 8,933 行差异表达记录）属源数据既有缺口，未纳入本检索表，亦未补造。</p>
 </div>
 <div id="heatCustomPanel" hidden>
-<label for="heatCustomMatrix">粘贴矩阵（第一行表头，第一列行名；Tab / 空格 / 逗号分隔）<textarea id="heatCustomMatrix" rows="5" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off"></textarea></label>
+<label for="heatCustomMatrix">粘贴矩阵（第一行表头，第一列行名；推荐 Tab（制表符）或逗号分隔，空字段会保留为缺失 NA；纯空格分隔不支持空字段）<textarea id="heatCustomMatrix" rows="5" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off"></textarea></label>
 <div class="casBtnRow"><button id="heatSampleBtn" class="secondary" type="button">粘贴示例</button></div>
 </div>
 <div class="fields heatControls">
-<label>归一化<select id="heatNorm"><option value="raw">原始 log2FC</option><option value="rowZ">按行 z-score</option><option value="colZ">按列 z-score</option></select></label>
+<label>归一化<select id="heatNorm"><option value="raw">原始值（DEG 为 log2FC）</option><option value="rowZ">按行 z-score</option><option value="colZ">按列 z-score</option></select></label>
 <label>色板<select id="heatPalette"><option value="bwr">蓝-白-红</option><option value="gbr">绿-黑-红</option><option value="wor">白-橙红</option></select></label>
 <label class="check"><input id="heatClusterRow" type="checkbox"> 行聚类</label>
 <label class="check"><input id="heatClusterCol" type="checkbox"> 列聚类</label>

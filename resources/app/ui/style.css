@@ -279,7 +279,7 @@ button.mini:hover{background:#e4f3ea;color:#0b4c3c}
 .casActions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
 .casFoot{font-size:11.5px;color:var(--sub);line-height:1.65;margin-top:10px}
 .noticeText{white-space:pre-wrap;font-size:15px!important;color:#17342e!important;line-height:1.75!important;margin:8px 0 18px!important;font-weight:500}
-#cdsNotice .content{padding-top:16px}
+#cdsNotice .content,#primerRuleDialog .content{padding-top:16px}
 #cas9Block[hidden],#cas9Clear[hidden],#cas9Run[hidden]{display:none!important}
 @media(max-width:1090px){
  .geneWrap{padding:16px 16px 24px}.geneMetrics>div{padding:0 12px}.geneMetrics strong{font-size:17px}
@@ -318,6 +318,8 @@ dialog.wide{width:min(1080px,96vw)}
 .specBlock{margin-top:10px;border-top:1px dashed #d8e3dd;padding-top:10px}
 .explainBox{background:#f5f8f6;border:1px solid #dbe9df;border-radius:9px;padding:12px 14px;white-space:pre-wrap;font:12px/1.7 var(--mono);color:#25453c;max-height:220px;overflow:auto;margin-top:10px}
 .heatControls{margin:10px 0}
+textarea#heatGenes{width:100%;box-sizing:border-box;border:1px solid #d6dfda;border-radius:8px;background:#fff;padding:10px 11px;margin-top:8px;resize:vertical;outline:none}
+textarea#heatGenes:focus{border-color:#258269;box-shadow:0 0 0 3px #21876012}
 #heatCanvasWrap{margin-top:12px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff;padding:10px}
 #heatCanvas{display:block}
 #panelVector,#panelCheck{margin-top:4px}

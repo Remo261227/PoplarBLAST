@@ -324,6 +324,44 @@ function resolveReferenceDir(engine,key){
   throw new Error('找不到参考库：'+key);
 }
 
+// Pure pairing of F/R BLAST hits (no engine/IO), exposed via _internal for unit tests.
+// 硬规则：F 与 R 必须落在同一条参考序列（sseqid 严格相等，不能用 chrAlias 代替）；
+// 方向与左右位置关系需互补且非倒置；产物 sseqid/chrAlias 取共同参考序列。
+function pairSpecificityHits(hF,hR,productMin,productMax){
+  const products=[];
+  const seen=new Set();
+  const push=(f,r,orientation)=>{
+    if(f.sseqid!==r.sseqid)return; // 跨参考序列的命中禁止拼成扩增产物
+    let len,key;
+    if(orientation==='F/R'){
+      // intended: F plus, R minus, F 位点在 R 位点左侧
+      len=r.end-f.start+1;
+      key=[f.sseqid,f.start,f.end,r.start,r.end,orientation].join('|');
+    }else{
+      // reversed: F minus, R plus, R 位点在 F 位点左侧
+      len=f.end-r.start+1;
+      key=[f.sseqid,r.start,r.end,f.start,f.end,orientation].join('|');
+    }
+    if(len<productMin||len>productMax)return;
+    if(seen.has(key))return;seen.add(key);
+    products.push({
+      sseqid:f.sseqid,chrAlias:f.chrAlias,orientation,
+      fStart:f.start,fEnd:f.end,rStart:r.start,rEnd:r.end,productLength:len,
+      mismatchesF:f.mismatches,threePrimeMismatchesF:f.threePrimeMismatches,
+      mismatchesR:r.mismatches,threePrimeMismatchesR:r.threePrimeMismatches
+    });
+  };
+  for(const f of hF){
+    for(const r of hR){
+      if(f.sseqid!==r.sseqid)continue;
+      if(f.strand==='plus'&&r.strand==='minus'&&f.start<r.end)push(f,r,'F/R');
+      else if(f.strand==='minus'&&r.strand==='plus'&&r.start<f.end)push(f,r,'R/F');
+    }
+  }
+  products.sort((a,b)=>a.productLength-b.productLength);
+  return products;
+}
+
 async function specificity(engine,data={},signal){
   data=data||{};
   try{
@@ -414,25 +452,7 @@ async function specificity(engine,data={},signal){
 
     const resultPairs=cleanPairs.map(p=>{
       const hF=hitsBySeq.get(p.seqF)||[],hR=hitsBySeq.get(p.seqR)||[];
-      const products=[];
-      const seen=new Set();
-      const push=(f,r,orientation)=>{
-        const len=orientation==='F/R'?r.end-f.start+1:f.end-r.start+1;
-        if(len<productMin||len>productMax)return;
-        const key=[f.sseqid,f.start,f.end,r.start,r.end,orientation].join('|');
-        if(seen.has(key))return;seen.add(key);
-        products.push({
-          sseqid:f.sseqid,chrAlias:f.chrAlias,orientation,
-          fStart:f.start,fEnd:f.end,rStart:r.start,rEnd:r.end,productLength:len,
-          mismatchesF:f.mismatches,threePrimeMismatchesF:f.threePrimeMismatches,
-          mismatchesR:r.mismatches,threePrimeMismatchesR:r.threePrimeMismatches
-        });
-      };
-      // intended: F on plus, R on minus, F site left of R site
-      for(const f of hF)if(f.strand==='plus')for(const r of hR)if(r.strand==='minus'&&f.start<r.end)push(f,r,'F/R');
-      // reversed: F on minus, R on plus, R site left of F site
-      for(const f of hF)if(f.strand==='minus')for(const r of hR)if(r.strand==='plus'&&r.start<f.end)push(f,r,'R/F');
-      products.sort((a,b)=>a.productLength-b.productLength);
+      const products=pairSpecificityHits(hF,hR,productMin,productMax);
       return {
         index:p.index,nameF:p.nameF,nameR:p.nameR,
         status:products.length?'potential_off_target':'no_off_target_found_within_search_scope',
@@ -498,6 +518,30 @@ async function vectorList(engine,data={}){
   return {ok:true,enzymes:j.enzymes||{},vectors,count:vectors.length};
 }
 
+// 从已筛选候选酶中选有效酶对，口径与 pairs 完全一致：载体唯一切点、插入片段无切点、
+// 两酶不同名、间距 ≤maxGap。requested 可显式指定 {fwd|fwdEnzyme, rev|revEnzyme}。
+// 返回 {pair:{fwd,rev}, orientationReversed, reason}；pair=null 表示未选出有效酶对。
+function selectEnzymePair(candidates,validPairs,requested,maxGap=3000){
+  const byName=new Map(candidates.map(e=>[e.name,e]));
+  const pos=e=>e.vectorSites[0].pos1;
+  const hasReq=requested&&(requested.fwd||requested.fwdEnzyme||requested.rev||requested.revEnzyme);
+  if(hasReq){
+    const fwdName=requested.fwd||requested.fwdEnzyme;
+    const revName=requested.rev||requested.revEnzyme;
+    const A=byName.get(fwdName),B=byName.get(revName);
+    if(!A||!B)return{pair:null,orientationReversed:false,reason:`指定酶对 ${fwdName}/${revName} 未通过筛选（需载体唯一切点且插入片段无切点）。`};
+    if(A.name===B.name)return{pair:null,orientationReversed:false,reason:'指定的两个酶同名，不能组成酶对。'};
+    const gap=Math.abs(pos(B)-pos(A));
+    if(gap>maxGap)return{pair:null,orientationReversed:false,reason:`指定酶对 ${A.name}/${B.name} 间距 ${gap} bp，超过 ${maxGap} bp 上限。`};
+    const normal=pos(A)<=pos(B);
+    return{pair:normal?{fwd:A,rev:B}:{fwd:B,rev:A},orientationReversed:!normal,reason:null};
+  }
+  if(validPairs.length===0)return{pair:null,orientationReversed:false,reason:null};
+  const d=validPairs[0];
+  const A=candidates.find(e=>e.name===d.fwd),B=candidates.find(e=>e.name===d.rev);
+  return{pair:{fwd:A,rev:B},orientationReversed:false,reason:null};
+}
+
 async function vectorScheme(engine,data={}){
   data=data||{};
   const j=readVectors(engine);
@@ -546,21 +590,38 @@ async function vectorScheme(engine,data={}){
   }
 
   let tails=null;
+  const tailNotes=[];
   const pairIn=data.pair||null;
-  if(pairIn&&pairIn.seqF&&candidates.length>=2){
-    const A=candSorted[0],B=candSorted[1];
-    const seqF=cleanDna(pairIn.seqF),seqR=cleanDna(pairIn.seqR||'');
-    const protect=String(data.protect||'CG').toUpperCase();
-    tails={
-      protect,fwdEnzyme:A.name,fwdSite:A.site,revEnzyme:B.name,revSite:B.site,
-      tailF:protect+A.site,tailR:protect+B.site,
-      fullF:(protect+A.site)+seqF,fullR:seqR?(protect+B.site)+seqR:null,
-      notes:[
-        '尾巴按合成方向给出：反向引物不再反向互补整条序列。',
-        '带尾引物必须用全长（含尾巴）序列重新查二聚体/发夹。',
-        '阅读框与连接方向需按载体图谱核对；保护碱基可按酶切说明书调整。'
-      ]
-    };
+  if(pairIn&&pairIn.seqF){
+    const {pair:reqPair,orientationReversed:reqRev,reason}=selectEnzymePair(candidates,pairs,data.enzymePair,3000);
+    let chosen=reqPair, reversed=reqRev, fbReason=reason;
+    if(!chosen){
+      if(pairs.length===0){
+        // 没有任何有效酶对：tails 必须为 null，绝不硬取 candSorted[0]/[1] 凑一对。
+        tailNotes.push('未找到满足载体唯一切点、插入片段无切点且间距 ≤3000 bp 的有效酶对，未生成自动加尾建议。');
+      }else{
+        // 指定酶对无效：回退到默认第一个有效酶对，并写明原因。
+        const def=selectEnzymePair(candidates,pairs,null,3000);
+        chosen=def.pair; reversed=def.orientationReversed;
+        tailNotes.push((fbReason||'指定酶对未通过筛选。')+' 已回退到默认第一个有效酶对 '+chosen.fwd.name+'/'+chosen.rev.name+'。');
+      }
+    }
+    if(chosen){
+      const seqF=cleanDna(pairIn.seqF),seqR=cleanDna(pairIn.seqR||'');
+      const protect=String(data.protect||'CG').toUpperCase();
+      tails={
+        protect,fwdEnzyme:chosen.fwd.name,fwdSite:chosen.fwd.site,revEnzyme:chosen.rev.name,revSite:chosen.rev.site,
+        tailF:protect+chosen.fwd.site,tailR:protect+chosen.rev.site,
+        fullF:(protect+chosen.fwd.site)+seqF,fullR:seqR?(protect+chosen.rev.site)+seqR:null,
+        ...(reversed?{orientationReversed:true,note:'指定酶对切点位置顺序与 fwd/rev 相反，已按载体位置顺序标注；连接方向请按 MCS/图谱核对。'}:{}),
+        notes:[
+          '尾巴按合成方向给出：反向引物不再反向互补整条序列。',
+          '带尾引物必须用全长（含尾巴）序列重新查二聚体/发夹。',
+          '连接方向（正/反插入）、阅读框、MCS 顺序及保护碱基均需人工按载体图谱核对；本结果为代码逻辑推断，不代表已完成湿实验验证。',
+          ...tailNotes
+        ]
+      };
+    }
   }
 
   const notes=[
@@ -570,6 +631,9 @@ async function vectorScheme(engine,data={}){
     '候选酶 = 载体上恰好 1 个切点且插入片段 0 个切点；配对候选间距 ≤3000 bp，超出范围仅返回单酶列表。'
   ];
   if(v.cassette?.preferredPairs?.length)notes.push('图谱标注偏好配对：'+v.cassette.preferredPairs.join('、')+'；自动配对结果仅供参考，需按 MCS 顺序与方向核对。');
+  if(pairIn&&pairIn.seqF&&tails===null){
+    notes.push(...tailNotes);
+  }
 
   return {
     ok:true,
@@ -581,4 +645,5 @@ async function vectorScheme(engine,data={}){
   };
 }
 
-module.exports={design,check,specificity,vectorList,vectorScheme};
+module.exports={design,check,specificity,vectorList,vectorScheme,
+  _internal:{pairSpecificityHits,selectEnzymePair}};

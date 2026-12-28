@@ -211,8 +211,21 @@ function buildMatrix(engine, data = {}) {
       })
     }));
 
+    // 汇总本次涉及数据集的物种信息（表不存在或无记录时容错跳过）
+    let speciesNote = '';
+    if (tableExists(sql, 'ptr_dataset')) {
+      try {
+        const dsList = [...new Set(cols.map(c => c.dataset))];
+        const dsStmt = sql.prepare('SELECT species FROM ptr_dataset WHERE dataset=? LIMIT 1');
+        const sp = dsList.map(k => { const r = dsStmt.get(k); return r && r.species ? `${k}（${r.species}）` : null; }).filter(Boolean);
+        if (sp.length) speciesNote = '涉及数据集：' + sp.join('；') + '。';
+      } catch { /* 容错：物种信息不可用时跳过 */ }
+    }
+
     const notes = [
-      '矩阵值为原始 log2FC（未做 z-score）；无 DEG 记录的单元格为 null。',
+      '矩阵值来自 ptr_deg 差异表达统计的 log2FC，不是统一来源的原始表达量矩阵；不同数据集 / 列可能涉及不同物种、材料、处理与实验设计。' + (speciesNote || ''),
+      '无 DEG 记录的单元格（null / 灰色）只代表本地 ptr_deg 未收录该基因在该比较下的差异表达记录，可能是未达显著阈值、未检测到或未映射，不能直接解释为“不表达”。',
+      '数据缺口：ptr_deg 中有 4,770 个未映射到 ptr_gene 的基因标识（对应 8,933 行差异表达记录），属源数据既有缺口，未纳入本检索表，也未做补造。',
       'DEG 记录来自本地 ptr_deg 表，显著阈值以各数据集 note 为准。'
     ];
     if (truncated) {

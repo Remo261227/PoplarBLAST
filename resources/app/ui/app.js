@@ -823,23 +823,72 @@ function bindLookButtons(){
  $('lookResults').querySelectorAll('[data-look-heat]').forEach(b=>b.onclick=()=>{openHeat([b.dataset.lookHeat]);$('geneLookDialog').close()});
 }
 /* ---------- 同源分析 ---------- */
-function homologErr(msg){$('homologError').hidden=false;$('homologError').textContent=msg}
+const HOMOLOG_DB_OPTIONS=[
+ {key:'pep',label:'毛白杨 741',fullLabel:'毛白杨 741 蛋白库'},
+ {key:'ptr_pep',label:'毛果杨 v4.1',fullLabel:'毛果杨 v4.1 蛋白库'},
+ {key:'ath_pep',label:'拟南芥 TAIR10',fullLabel:'拟南芥 TAIR10 蛋白库'}
+];
+let homologLastQuery='';
+function homologErr(msg){$('homologError').hidden=!msg;$('homologError').textContent=msg||''}
 function openHomolog(prefill){
  if(prefill)$('homologQuery').value=prefill;
- $('homologResult').innerHTML='';$('homologError').hidden=true;$('homologStop').hidden=true;
- $('homologDialog').showModal();
+ $('homologResult').innerHTML='';homologErr('');
+ setHomologBusyUi(false);
+ if(!$('homologDialog').open)$('homologDialog').showModal();
 }
-function runHomolog(){
- const q=$('homologQuery').value.trim();
+function getCheckedHomologTargets(which){
+ const sel=which==='result'?'.homologResDb:checked':'.homologTopDb:checked';
+ return Array.from(document.querySelectorAll(sel)).map(c=>c.value);
+}
+function setHomologTargetChecks(targets){
+ const set=new Set(targets||[]);
+ document.querySelectorAll('.homologTopDb,.homologResDb').forEach(c=>{c.checked=set.has(c.value)});
+}
+function setHomologBusyUi(on){
+ homologLong=!!on;
+ $('homologRun').disabled=!!on;
+ $('homologStop').hidden=!on;
+ const cb=$('homologContinueBtn');
+ if(cb)cb.disabled=!!on;
+}
+function runHomolog(opts){
+ opts=opts&&typeof opts==='object'&&!Array.isArray(opts)?opts:{};
+ if(homologLong){homologErr('同源分析正在运行中，请等待完成或点击「取消」后再选择基因组。');return}
+ const source=opts.source==='result'?'result':'top';
+ const targets=Array.isArray(opts.targets)?opts.targets:getCheckedHomologTargets(source);
+ const valid=HOMOLOG_DB_OPTIONS.map(o=>o.key).filter(k=>targets.includes(k));
+ if(!valid.length){
+  homologErr('请至少选择一个目标基因组（蛋白库）：毛白杨 741 / 毛果杨 v4.1 / 拟南芥 TAIR10。');
+  toast('请至少选择一个目标基因组（蛋白库）');
+  return;
+ }
+ let q=$('homologQuery').value.trim();
+ if(!q&&homologLastQuery){q=homologLastQuery;$('homologQuery').value=q}
  if(!q){homologErr('请输入登录号、基因名或蛋白序列。');return}
- homologErr('');homologLong=true;$('homologStop').hidden=false;
- $('homologResult').innerHTML='<div class="spinner"></div><p class="note">正在本地运行 BLASTP（741 蛋白库 + 拟南芥 TAIR10）…</p>';
- send('homolog',{query:q,maxTargets:Number($('homologMax').value)});
+ homologLastQuery=q;
+ setHomologTargetChecks(valid);
+ homologErr('');
+ setHomologBusyUi(true);
+ const names=HOMOLOG_DB_OPTIONS.filter(o=>valid.includes(o.key)).map(o=>o.label).join(' + ');
+ $('homologResult').innerHTML='<div class="spinner"></div><p class="note">正在本地运行 BLASTP（'+esc(names)+'）…</p>';
+ send('homolog',{query:q,maxTargets:Number($('homologMax').value),targets:valid});
 }
 function renderHomolog(d){
- homologLong=false;$('homologStop').hidden=true;
- const q=d.query||{},pop=d.poplar741||[],ath=d.arabidopsis||[];
+ setHomologBusyUi(false);
+ if(!d||d.ok===false){homologErr(d&&d.error||'同源分析失败');return}
+ const q=d.query||{},sum=d.summary||{};
+ const targetsUsed=Array.isArray(d.selectedTargets)?d.selectedTargets:(Array.isArray(d.targets)?d.targets:['pep','ath_pep']);
+ setHomologTargetChecks(targetsUsed);
  let h='';
+ // 结果区顶部「自选基因组继续分析」控制条
+ h+='<div class="homologResBar" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:14px;background:#f6faf7">';
+ h+='<p style="font-size:13px;font-weight:600;margin-bottom:6px">选择目标基因组继续分析（与本次实际查询库一致）</p>';
+ h+='<div class="inline" style="flex-wrap:wrap;gap:14px">';
+ h+=HOMOLOG_DB_OPTIONS.map(o=>'<label style="display:flex;align-items:center;gap:5px;font-weight:500"><input type="checkbox" class="homologResDb" value="'+o.key+'"'+(targetsUsed.includes(o.key)?' checked':'')+'>'+esc(o.label)+'（蛋白库）</label>').join('');
+ h+='</div><div class="casBtnRow" style="margin-top:10px;align-items:center">';
+ h+='<button type="button" id="homologContinueBtn" class="primary" style="width:auto;padding:0 16px"'+ (homologLong?' disabled':'') +'>按所选基因组继续分析</button>';
+ h+='<span class="note">沿用当前最大命中数（'+Number($('homologMax').value||10)+' 个），也可修改上方「最大命中数」后再点击</span></div></div>';
+
  h+='<div class="geneMetrics" style="margin-bottom:14px">';
  h+='<div><p>基因</p><strong style="font-size:15px">'+esc(q.gene||'—')+'</strong></div>';
  h+='<div><p>转录本 / 蛋白</p><strong style="font-size:13px">'+esc(q.transcript||q.protein||'—')+'</strong></div>';
@@ -851,26 +900,65 @@ function renderHomolog(d){
  }
  if((d.notes||[]).length)h+='<div class="note">'+d.notes.map(esc).join('<br>')+'</div>';
  if((d.warnings||[]).length)h+='<div class="casWarnings">'+d.warnings.map(esc).join('<br>')+'</div>';
- h+='<h3 style="margin-top:14px">毛白杨 741 同源（'+pop.length+'）</h3>';
- if(!pop.length)h+='<p class="note">741 蛋白库无命中。</p>';
- else{
-  h+='<div class="tableWrap"><table class="dataTable"><thead><tr><th>#</th><th>基因</th><th>登录号</th><th>mRNA</th><th>位置</th><th>一致率</th><th>查询覆盖</th><th>E 值</th><th>得分</th><th>操作</th></tr></thead><tbody>';
-  h+=pop.map(x=>'<tr><td>'+x.rank+'</td><td>'+esc(x.geneName||'—')+'</td><td>'+esc(x.geneAcc||'—')+'</td><td>'+esc(x.mrnaId||'—')+'</td><td>'+esc(x.chr?x.chr+(x.lo!=null?num(x.lo)+'–'+num(x.hi):''):'—')+'</td><td>'+fmtPct(x.pident)+'</td><td>'+fmtPct(x.queryCoveragePct)+'</td><td>'+esc(x.evalue)+'</td><td>'+x.bitscore+'</td><td class="actionCell"><button class="mini" data-hom-tmpl="cds741|'+esc(x.geneAcc||x.mrnaId||x.subjectId||'')+'">载入 741 CDS</button><button class="mini" data-hom-tmpl="promoter741|'+esc(x.geneAcc||x.geneName||'')+'">载入启动子</button></td></tr>').join('');
-  h+='</tbody></table></div>';
+ h+='<div class="note">命中数按合并 HSP 后的蛋白条目计，不等于不同同源基因数；序列相似与排名不能直接证明正交同源或功能等价。</div>';
+
+ let sections=[];
+ if(Array.isArray(d.sections)){
+  sections=d.sections;
+ }else{
+  // 兼容未带 sections 的旧调用数据
+  if(targetsUsed.includes('pep'))sections.push({key:'pep',label:'毛白杨 741 蛋白库',rows:Array.isArray(d.poplar741)?d.poplar741:[],geneCount:sum.poplar741GeneCount});
+  if(targetsUsed.includes('ath_pep'))sections.push({key:'ath_pep',label:'拟南芥 TAIR10 蛋白库',rows:Array.isArray(d.arabidopsis)?d.arabidopsis:[],geneCount:sum.arabidopsisGeneCount});
  }
- h+='<h3 style="margin-top:14px">拟南芥 TAIR10 同源（'+ath.length+'）</h3>';
- if(!ath.length)h+='<p class="note">拟南芥蛋白库无命中。</p>';
- else{
-  h+='<div class="tableWrap"><table class="dataTable"><thead><tr><th>#</th><th>AGI</th><th>符号</th><th>名称 / 描述</th><th>一致率</th><th>查询覆盖</th><th>E 值</th><th>得分</th><th>摘要</th></tr></thead><tbody>';
-  h+=ath.map(x=>'<tr><td>'+x.rank+'</td><td>'+esc(x.agi||'—')+'</td><td>'+esc(x.symbol||'—')+'</td><td>'+esc(x.fullName||x.shortDescription||x.description||'—')+'</td><td>'+fmtPct(x.pident)+'</td><td>'+fmtPct(x.queryCoveragePct)+'</td><td>'+esc(x.evalue)+'</td><td>'+x.bitscore+'</td><td class="noteCell">'+esc(x.summary||'')+'</td></tr>').join('');
-  h+='</tbody></table></div>';
+ for(const sec of sections){
+  const rows=Array.isArray(sec.rows)?sec.rows:[];
+  const gc=sec.geneCount!=null?sec.geneCount:'—';
+  if(sec.key==='pep'){
+   h+='<h3 style="margin-top:14px">毛白杨 741 同源蛋白（合并后 '+rows.length+' 个蛋白条目，涉及 '+gc+' 个不同基因；已合并同一蛋白多个 HSP）</h3>';
+   if(!rows.length)h+='<p class="note">该蛋白库（'+esc(sec.label||'毛白杨 741')+'）在当前 E 值 / 目标数下无命中。</p>';
+   else{
+    h+='<div class="tableWrap"><table class="dataTable"><thead><tr><th>#</th><th>基因</th><th>登录号</th><th>mRNA</th><th>位置</th><th>一致率</th><th>查询覆盖</th><th>E 值</th><th>得分</th><th>HSP数</th><th>操作</th></tr></thead><tbody>';
+    h+=rows.map(x=>'<tr><td>'+x.rank+'</td><td>'+esc(x.geneName||'—')+'</td><td>'+esc(x.geneAcc||'—')+'</td><td>'+esc(x.mrnaId||'—')+'</td><td>'+esc(x.chr?x.chr+(x.lo!=null?num(x.lo)+'–'+num(x.hi):''):'—')+'</td><td>'+fmtPct(x.pident)+'</td><td>'+fmtPct(x.queryCoveragePct)+'</td><td>'+esc(x.evalue)+'</td><td>'+x.bitscore+'</td><td>'+(x.hspCount||1)+'</td><td class="actionCell"><button class="mini" data-hom-tmpl="cds741|'+esc(x.geneAcc||x.mrnaId||x.subjectId||'')+'">载入 741 CDS</button><button class="mini" data-hom-tmpl="promoter741|'+esc(x.geneAcc||x.geneName||'')+'">载入启动子</button></td></tr>').join('');
+    h+='</tbody></table></div>';
+   }
+  }else if(sec.key==='ptr_pep'){
+   h+='<h3 style="margin-top:14px">毛果杨 v4.1 同源蛋白（合并后 '+rows.length+' 个蛋白条目，涉及 '+gc+' 个不同基因；已合并同一蛋白多个 HSP）</h3>';
+   if(!rows.length)h+='<p class="note">该蛋白库（'+esc(sec.label||'毛果杨 v4.1')+'）在当前 E 值 / 目标数下无命中。</p>';
+   else{
+    h+='<div class="tableWrap"><table class="dataTable"><thead><tr><th>#</th><th>基因</th><th>转录本</th><th>蛋白登录号</th><th>位置</th><th>一致率</th><th>查询覆盖</th><th>E 值</th><th>得分</th><th>HSP数</th><th>操作</th></tr></thead><tbody>';
+    h+=rows.map(x=>'<tr><td>'+x.rank+'</td><td>'+esc(x.gene||x.geneName||'—')+'</td><td>'+esc(x.mrnaId||x.subjectId||'—')+'</td><td>'+esc(x.proteinId||'—')+'</td><td>'+esc(x.chr?x.chr+(x.lo!=null?':'+num(x.lo)+'–'+num(x.hi):''):'—')+'</td><td>'+fmtPct(x.pident)+'</td><td>'+fmtPct(x.queryCoveragePct)+'</td><td>'+esc(x.evalue)+'</td><td>'+x.bitscore+'</td><td>'+(x.hspCount||1)+'</td><td class="actionCell">'+(x.gene?'<button class="mini" data-ptr-look="'+esc(x.gene)+'">基因详情</button>':'')+'<button class="mini" data-ptr-copy="'+esc(x.subjectId||x.mrnaId||'')+'">复制登录号</button></td></tr>').join('');
+    h+='</tbody></table></div>';
+   }
+  }else if(sec.key==='ath_pep'){
+   h+='<h3 style="margin-top:14px">拟南芥 TAIR10 同源蛋白（合并后 '+rows.length+' 个蛋白条目，涉及 '+gc+' 个不同 AGI；已合并同一蛋白多个 HSP）</h3>';
+   if(!rows.length)h+='<p class="note">该蛋白库（'+esc(sec.label||'拟南芥 TAIR10')+'）在当前 E 值 / 目标数下无命中。</p>';
+   else{
+    h+='<div class="tableWrap"><table class="dataTable"><thead><tr><th>#</th><th>AGI</th><th>符号</th><th>名称 / 描述</th><th>一致率</th><th>查询覆盖</th><th>E 值</th><th>得分</th><th>HSP数</th><th>摘要</th></tr></thead><tbody>';
+    h+=rows.map(x=>'<tr><td>'+x.rank+'</td><td>'+esc(x.agi||'—')+'</td><td>'+esc(x.symbol||'—')+'</td><td>'+esc(x.fullName||x.shortDescription||x.description||'—')+'</td><td>'+fmtPct(x.pident)+'</td><td>'+fmtPct(x.queryCoveragePct)+'</td><td>'+esc(x.evalue)+'</td><td>'+x.bitscore+'</td><td>'+(x.hspCount||1)+'</td><td class="noteCell">'+esc(x.summary||'')+'</td></tr>').join('');
+    h+='</tbody></table></div>';
+   }
+  }
  }
+ if(!sections.length)h+='<p class="note">本次未选择目标蛋白库。</p>';
+
  $('homologResult').innerHTML=h;
  $('homologResult').querySelectorAll('[data-hom-tmpl]').forEach(b=>b.onclick=()=>{
   const [src,id]=b.dataset.homTmpl.split('|');
   $('homologDialog').close();
   openPrimer({templateSource:src,templateId:id,geneName:q.gene||''});
  });
+ const cont=$('homologContinueBtn');
+ if(cont)cont.onclick=()=>{
+  const targets=getCheckedHomologTargets('result');
+  const qv=$('homologQuery').value.trim()||homologLastQuery||'';
+  if(qv)$('homologQuery').value=qv;
+  runHomolog({source:'result',targets});
+ };
+ $('homologResult').querySelectorAll('[data-ptr-copy]').forEach(b=>b.onclick=()=>{if(b.dataset.ptrCopy)send('copy',{text:b.dataset.ptrCopy})});
+ $('homologResult').querySelectorAll('[data-ptr-look]').forEach(b=>b.onclick=()=>{const g=b.dataset.ptrLook;if(g){$('homologDialog').close();lookupGene(g)}});
+ $('homologResult').querySelectorAll('.homologResDb').forEach(c=>c.addEventListener('change',()=>{
+  document.querySelectorAll('.homologTopDb').forEach(x=>{if(x.value===c.value)x.checked=c.checked});
+ }));
 }
 /* ---------- 引物设计 ---------- */
 function switchPrimerTab(id){
@@ -1173,7 +1261,11 @@ function fillDatasets(data){
 function loadHeat(){
  const mode=$('heatModeDeg').getAttribute('aria-pressed')==='true'?'deg':'custom';
  if(mode==='custom'){
-  try{const m=parseCustomMatrix($('heatCustomMatrix').value);heatState={source:'custom',rowLabels:m.rowLabels,colLabels:m.colLabels,matrix:m.matrix,missing:[],notes:['自定义矩阵（本地解析）'],truncated:false};drawHeat()}
+  try{const m=parseCustomMatrix($('heatCustomMatrix').value);
+   const notes=['自定义矩阵（本地解析）'];
+   if(m.stats.paddedRows)notes.push('有 '+m.stats.paddedRows+' 行因尾部缺列在末尾补齐 '+m.stats.paddedCells+' 个缺失值（null），已有列未左移。');
+   if(m.stats.missingCells)notes.push('缺失（NA）单元格 '+m.stats.missingCells+' 个。');
+   heatState={source:'custom',rowLabels:m.rowLabels,colLabels:m.colLabels,matrix:m.matrix,missing:[],notes,truncated:false};drawHeat()}
   catch(e){$('heatStatus').textContent=e.message}
   return;
  }
@@ -1188,38 +1280,104 @@ function handleHeatmap(data){
   missing:data.missing||[],notes:data.notes||[],truncated:!!data.truncated};
  drawHeat();
 }
-function parseCustomMatrix(text){
- const lines=String(text||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
- if(lines.length<2)throw Error('自定义矩阵至少需要表头行和一行数据。');
- const splitRow=l=>l.split(/\t|,|，|\s+/).filter(x=>x!=='');
- const colLabels=splitRow(lines[0]).slice(1);
- const rowLabels=[],matrix=[];
- for(let i=1;i<lines.length;i++){const c=splitRow(lines[i]);if(c.length<2)continue;rowLabels.push(c[0]);matrix.push(c.slice(1).map(x=>{const n=Number(x);return Number.isFinite(n)?n:null}))}
- if(!rowLabels.length)throw Error('未解析到数据行。');
- return {rowLabels,colLabels,matrix};
+// 按分隔符切分并保留空字段；delim: '\t' | ',' | 'space'
+function splitPreserved(line,delim){
+ if(delim==='\t')return line.split('\t');
+ if(delim==='space')return line.trim().split(/\s+/);
+ // 逗号模式：基础双引号包裹字段处理（引号内逗号不切分，连续 "" 为转义引号）
+ const out=[];let cur='',q=false;
+ for(let i=0;i<line.length;i++){const ch=line[i];
+  if(ch==='"'){if(q&&line[i+1]==='"'){cur+='"';i++}else q=!q;continue}
+  if((ch===','||ch==='，')&&!q){out.push(cur);cur='';continue}
+  cur+=ch;
+ }
+ out.push(cur);return out;
 }
-function mean(a){return a.reduce((s,x)=>s+x,0)/a.length}
-function std(a){if(a.length<2)return 0;const m=mean(a);return Math.sqrt(a.reduce((s,x)=>s+(x-m)*(x-m),0)/(a.length-1))}
+function detectDelim(line){
+ if(line.includes('\t'))return '\t';
+ if(line.includes(',')||line.includes('，'))return ',';
+ return 'space';
+}
+function parseCellValue(x){
+ const s=String(x??'').trim().replace(/^"|"$/g,'');
+ if(s===''||/^(NA|N\/A|NaN|null|None|-|--)$/i.test(s))return null;
+ const n=Number(s);
+ return Number.isFinite(n)?n:null;
+}
+function parseCustomMatrix(text){
+ const lines=String(text||'').split(/\r?\n/).filter(l=>l.trim().length>0);
+ if(lines.length<2)throw Error('自定义矩阵至少需要表头行和一行数据。');
+ const headDelim=detectDelim(lines[0]);
+ const headCells=splitPreserved(lines[0],headDelim);
+ const colLabels=headCells.slice(1).map(x=>String(x??'').trim());
+ const ncol=colLabels.length;
+ if(!ncol)throw Error('表头至少需要列名（第一列为行名标题）。');
+ const rowLabels=[],matrix=[];
+ let missingCells=0,paddedRows=0,paddedCells=0;
+ for(let i=0;i<lines.length-1;i++){
+  const lineNo=i+2,line=lines[i+1];
+  const cells=splitPreserved(line,headDelim);
+  const label=String(cells[0]??'').trim();
+  let vals=cells.slice(1);
+  if(label===''&&vals.every(v=>parseCellValue(v)==null))continue; // 跳过全空行
+  if(vals.length>ncol)throw Error('第 '+lineNo+' 行单元格数（'+vals.length+'）超出表头列数（'+ncol+'），请检查分隔符是否与表头一致。');
+  if(vals.length<ncol){const pad=ncol-vals.length;paddedRows++;paddedCells+=pad;vals=vals.concat(new Array(pad).fill(''));}
+  const row=vals.map(v=>{const n=parseCellValue(v);if(n==null)missingCells++;return n});
+  if(row.length!==ncol)throw Error('第 '+(i+1)+' 行列数不一致。');
+  rowLabels.push(label);matrix.push(row);
+ }
+ if(!rowLabels.length)throw Error('未解析到数据行。');
+ return {rowLabels,colLabels,matrix,stats:{missingCells,paddedRows,paddedCells}};
+}
+function mean(a){const v=a.filter(Number.isFinite);if(!v.length)return null;return v.reduce((s,x)=>s+x,0)/v.length}
+function std(a){const v=a.filter(Number.isFinite);if(v.length<2)return 0;const m=v.reduce((s,x)=>s+x,0)/v.length;return Math.sqrt(v.reduce((s,x)=>s+(x-m)*(x-m),0)/(v.length-1))}
 function transpose(m){const C=m[0]?.length||0;return Array.from({length:C},(_,c)=>m.map(r=>r[c]))}
-function distArr(a,b){let s=0;for(let i=0;i<a.length;i++){const x=a[i],y=b[i];if(x==null||y==null)continue;const d=x-y;s+=d*d}return Math.sqrt(s)}
+// 缺失值距离：只对双方均非 null 且有限的维度求平方差，按共同有效维度数归一化；
+// 共同有效维度为 0 时返回大的惩罚距离 1e9，避免缺失多的向量距离被人为算小。
+function distArr(a,b){
+ let s=0,k=0;
+ const dim=a.length;
+ for(let i=0;i<dim;i++){const x=a[i],y=b[i];
+  if(x==null||y==null||!Number.isFinite(x)||!Number.isFinite(y))continue;
+  const d=x-y;s+=d*d;k++;
+ }
+ if(k===0)return 1e9;
+ return Math.sqrt((s/k)*dim);
+}
+// 按簇成员原始向量在各维度忽略 null 求平均，作为质心。
+function centroidOf(members,vectors){
+ const dim=vectors[0]?.length||0;
+ const c=new Array(dim).fill(null);
+ for(let d=0;d<dim;d++){
+  let s=0,k=0;
+  for(const mi of members){const v=vectors[mi][d];if(v!=null&&Number.isFinite(v)){s+=v;k++}}
+  if(k>0)c[d]=s/k;
+ }
+ return c;
+}
 function clusterOrder(vectors){
  const n=vectors.length;
  if(n<=1)return vectors.map((_,i)=>i);
- let clusters=vectors.map(v=>({members:[v.map((_,i)=>i)],centroid:v.slice()}));
+ let clusters=vectors.map((v,i)=>({members:[i],centroid:v.map(x=>x==null||!Number.isFinite(x)?null:x)}));
  while(clusters.length>1){
   let bi=0,bj=1,best=Infinity;
-  for(let i=0;i<clusters.length;i++)for(let j=i+1;j<clusters.length;j++){const d=distArr(clusters[i].centroid,clusters[j].centroid);if(d<best){best=d;bi=i;bj=j}}
+  for(let i=0;i<clusters.length;i++)for(let j=i+1;j<clusters.length;j++){
+   const d=distArr(clusters[i].centroid,clusters[j].centroid);
+   if(d<best){best=d;bi=i;bj=j}
+  }
   const A=clusters[bi],B=clusters[bj];
-  const merged={members:[...A.members,...B.members],centroid:A.centroid.map((x,k)=>((x*A.members.length)+(B.centroid[k]*B.members.length))/(A.members.length+B.members.length))};
-  clusters=clusters.filter((_,k)=>k!==bi&&k!==bj).concat(merged);
+  const members=[...A.members,...B.members];
+  clusters=clusters.filter((_,k)=>k!==bi&&k!==bj).concat({members,centroid:centroidOf(members,vectors)});
  }
  return clusters[0].members;
 }
 function normalizeMatrix(matrix,mode){
  const R=matrix.length,C=(matrix[0]?.length||0);
+ const zRow=row=>{const vals=row.filter(v=>v!=null&&Number.isFinite(v));const m=vals.length?vals.reduce((s,x)=>s+x,0)/vals.length:0;const sd=std(vals);
+  return row.map(v=>v==null||!Number.isFinite(v)?null:(!Number.isFinite(sd)||sd<1e-9?0:(v-m)/sd))};
  if(mode==='raw')return matrix.map(r=>r.slice());
- if(mode==='rowZ')return matrix.map(row=>{const vals=row.filter(v=>v!=null);const m=mean(vals),sd=std(vals);return row.map(v=>v==null?null:sd<1e-9?0:(v-m)/sd)});
- if(mode==='colZ'){const out=matrix.map(r=>r.slice());for(let c=0;c<C;c++){const vals=matrix.map(r=>r[c]).filter(v=>v!=null);const m=mean(vals),sd=std(vals);for(let r=0;r<R;r++){const v=matrix[r][c];out[r][c]=v==null?null:sd<1e-9?0:(v-m)/sd}}return out}
+ if(mode==='rowZ')return matrix.map(zRow);
+ if(mode==='colZ'){const out=matrix.map(r=>r.slice());for(let c=0;c<C;c++){const vals=matrix.map(r=>r[c]).filter(v=>v!=null&&Number.isFinite(v));const m=vals.length?vals.reduce((s,x)=>s+x,0)/vals.length:0;const sd=std(vals);for(let r=0;r<R;r++){const v=matrix[r][c];out[r][c]=(v==null||!Number.isFinite(v))?null:(!Number.isFinite(sd)||sd<1e-9?0:(v-m)/sd)}}return out}
  return matrix.map(r=>r.slice());
 }
 function mixColor(c1,c2,t){
@@ -1229,12 +1387,30 @@ function mixColor(c1,c2,t){
  return 'rgb('+r+','+g+','+b+')';
 }
 function colorFor(v,scale,palette){
- if(v==null)return '#d9d9d9';
- let t=(v-scale.min)/((scale.max-scale.min)||1);if(t<0)t=0;if(t>1)t=1;
- const mid=(scale.max+scale.min)/2;
- if(palette==='gbr')return v<=mid?mixColor('#0f7a3d','#111111',t/0.5):mixColor('#111111','#c5392f',(t-0.5)/0.5);
- if(palette==='wor')return mixColor('#ffffff','#d6541f',t);
- return v<=mid?mixColor('#2b6cb0','#ffffff',t/0.5):mixColor('#ffffff','#c5392f',(t-0.5)/0.5);
+ if(v==null||!Number.isFinite(v))return '#d9d9d9';
+ // 发散色板按对称范围映射到 [-1,1]，v=0 精确落在中点（白/黑）
+ const range=Math.max(-(scale.min||0),scale.max||0,1e-9);
+ const x=Math.max(-1,Math.min(1,v/range));
+ if(palette==='gbr')return x<=0?mixColor('#0f7a3d','#111111',x+1):mixColor('#111111','#c5392f',x);
+ if(palette==='wor'){const t=scale.max>scale.min?Math.max(0,Math.min(1,(v-scale.min)/(scale.max-scale.min))):1;return mixColor('#ffffff','#d6541f',t)}
+ return x<=0?mixColor('#2b6cb0','#ffffff',x+1):mixColor('#ffffff','#c5392f',x);
+}
+function fmtHeatNum(v){return Number.isFinite(v)?(Math.abs(v)>=10?v.toFixed(1):v.toFixed(2)):'—'}
+// 在画布右侧绘制数值色标（含缺失图例），导出 PNG 时一并包含。
+function drawColorbar(ctx,x,y,w,h,scale,palette){
+ const grad=ctx.createLinearGradient(0,y+h,0,y);
+ if(palette==='wor'){grad.addColorStop(0,'#ffffff');grad.addColorStop(1,'#d6541f')}
+ else if(palette==='gbr'){grad.addColorStop(0,'#0f7a3d');grad.addColorStop(0.5,'#111111');grad.addColorStop(1,'#c5392f')}
+ else{grad.addColorStop(0,'#2b6cb0');grad.addColorStop(0.5,'#ffffff');grad.addColorStop(1,'#c5392f')}
+ ctx.fillStyle=grad;ctx.fillRect(x,y,w,h);
+ ctx.strokeStyle='#c9d4cf';ctx.lineWidth=1;ctx.strokeRect(x,y,w,h);
+ ctx.font='10px var(--mono)';ctx.textAlign='left';ctx.textBaseline='middle';
+ const ticks=palette==='wor'?[scale.max,(scale.min+scale.max)/2,scale.min]:[scale.max,0,scale.min];
+ const ys=[y,y+h/2,y+h];
+ ticks.forEach((t,i)=>{ctx.fillStyle='#33463f';ctx.beginPath();ctx.moveTo(x+w,ys[i]);ctx.lineTo(x+w+3,ys[i]);ctx.stroke();ctx.fillText(fmtHeatNum(t),x+w+6,ys[i])});
+ const ly=y+h+18;
+ ctx.fillStyle='#d9d9d9';ctx.fillRect(x,ly,14,14);ctx.strokeRect(x,ly,14,14);
+ ctx.fillStyle='#33463f';ctx.fillText('缺失 (NA)',x+w+6,ly+7);
 }
 function drawHeat(){
  const cv=$('heatCanvas'),ctx=cv.getContext('2d');
@@ -1246,37 +1422,54 @@ function drawHeat(){
  if($('heatClusterRow').checked)rowOrder=clusterOrder(norm);
  if($('heatClusterCol').checked)colOrder=clusterOrder(transpose(norm));
  heatState.rowOrder=rowOrder;heatState.colOrder=colOrder;
- let all=[];for(const r of norm)for(const v of r)if(v!=null)all.push(v);
- const scale={min:all.length?Math.min(...all):0,max:all.length?Math.max(...all):1};
- if(Math.abs(scale.max-scale.min)<1e-9)scale.max=scale.min+1;
+ // 循环收集有效数值求范围，避免大数组 Math.min(...all) 栈溢出；同时统计缺失单元格
+ let min=Infinity,max=-Infinity,missing=0;
+ for(const r of heatState.matrix)for(const v of r){if(v==null||!Number.isFinite(v)){missing++;continue}if(v<min)min=v;if(v>max)max=v}
+ if(!Number.isFinite(min)){min=0;max=1}
+ const palette=$('heatPalette').value;
+ let scale;
+ if(palette==='wor'){scale={min,max};if(Math.abs(scale.max-scale.min)<1e-9)scale.max=scale.min+1}
+ else{const maxAbs=Math.max(Math.abs(min),Math.abs(max),1e-9);scale={min:-maxAbs,max:maxAbs}}
+ // 按文本实测宽度动态计算左侧行标签区宽度（上限 360px），不硬截断
+ ctx.font='11px Consolas, monospace';
+ let rowLabelW=0;
+ for(const r of rows)rowLabelW=Math.max(rowLabelW,ctx.measureText(String(r)).width);
+ const labelW=Math.max(70,Math.min(360,rowLabelW+10));
+ // 旋转列标签按投影高度计算顶部区高度，完整列标签不被裁掉
+ let colLabelH=0;
+ for(const c of cols){const w=ctx.measureText(String(c)).width;colLabelH=Math.max(colLabelH,w*Math.SQRT1_2+32)}
+ const labelH=Math.max(48,colLabelH+12);
  const wrap=$('heatCanvasWrap'),W=wrap.clientWidth||720;
- const labelW=118,labelH=48;
- const availW=W-labelW-24,availH=360;
+ const availW=Math.max(120,W-labelW-150); // 右侧留给色标与刻度文字
+ const availH=360;
  const cw=Math.max(11,Math.min(48,availW/cols.length)),ch=Math.max(11,Math.min(30,availH/rows.length));
- const canvasW=labelW+cw*cols.length+24,canvasH=labelH+ch*rows.length+10;
+ const cellsW=cw*cols.length,cellsH=ch*rows.length;
+ const barX=labelW+cellsW+18,barW=18,barTop=labelH,barH=Math.min(160,Math.max(40,cellsH));
+ const canvasW=barX+barW+78,canvasH=labelH+cellsH+16;
  const dpr=window.devicePixelRatio||1;
  cv.width=canvasW*dpr;cv.height=canvasH*dpr;cv.style.width=canvasW+'px';cv.style.height=canvasH+'px';
  ctx.setTransform(dpr,0,0,dpr,0,0);
- ctx.font='11px var(--mono)';
+ ctx.font='11px Consolas, monospace';
  // cells
  rowOrder.forEach((ri,ro)=>{
   colOrder.forEach((ci,co)=>{
    const v=norm[ri]?.[ci];
-   ctx.fillStyle=colorFor(v,scale,$('heatPalette').value);
+   ctx.fillStyle=colorFor(v,scale,palette);
    ctx.fillRect(labelW+co*cw,labelH+ro*ch,cw-1,ch-1);
-   if($('heatShowValues').checked&&cw>=20&&ch>=15){ctx.fillStyle='#222';ctx.fillText(v==null?'':v.toFixed(1),labelW+co*cw+4,labelH+ro*ch+ch/2+4)}
+   if($('heatShowValues').checked&&cw>=20&&ch>=15){ctx.fillStyle='#222';ctx.fillText(v==null||!Number.isFinite(v)?'':v.toFixed(1),labelW+co*cw+4,labelH+ro*ch+ch/2+4)}
   });
  });
- // row labels
- ctx.fillStyle='#33463f';
- rowOrder.forEach((ri,ro)=>{ctx.fillText(String(rows[ri]).slice(0,18),4,labelH+ro*ch+ch/2+4)});
- // col labels rotated
+ // row labels（完整绘制，不截断）
+ ctx.fillStyle='#33463f';ctx.textAlign='left';ctx.textBaseline='middle';
+ rowOrder.forEach((ri,ro)=>{ctx.fillText(String(rows[ri]),4,labelH+ro*ch+ch/2)});
+ // col labels rotated（完整绘制，不截断）
  ctx.save();
  colOrder.forEach((ci,co)=>{
-  ctx.save();ctx.translate(labelW+co*cw+cw/2,labelH-6);ctx.rotate(-Math.PI/4);ctx.textAlign='right';ctx.fillText(String(cols[ci]).slice(0,16),0,0);ctx.restore();
+  ctx.save();ctx.fillStyle='#33463f';ctx.translate(labelW+co*cw+cw/2,labelH-8);ctx.rotate(-Math.PI/4);ctx.textAlign='left';ctx.textBaseline='bottom';ctx.fillText(String(cols[ci]),0,0);ctx.restore();
  });
  ctx.restore();
- $('heatStatus').textContent=rows.length+' 行 × '+cols.length+' 列'+(heatState.missing.length?' · 缺失 '+heatState.missing.length:'')+(heatState.truncated?' · 列已截断':'');
+ drawColorbar(ctx,barX,barTop,barW,barH,scale,palette);
+ $('heatStatus').textContent=rows.length+' 行 × '+cols.length+' 列 · 色标范围：'+fmtHeatNum(scale.min)+' ~ '+fmtHeatNum(scale.max)+(palette==='wor'?'（顺序色板）':'（0 居中；灰色=缺失 NA）')+(missing?' · 缺失 '+missing+' 单元格':'')+(heatState.missing.length?' · 未匹配基因 '+heatState.missing.length:'')+(heatState.truncated?' · 列已截断':'');
  $('heatNotes').innerHTML=(heatState.notes||[]).map(n=>'<p class="note">'+esc(n)+'</p>').join('');
 }
 function heatMatrixTSV(){
@@ -1345,6 +1538,10 @@ $('cas9Clear').onclick=unlockCas9;
 $('cas9Stop').onclick=()=>{send('cancel');$('cas9Stop').disabled=true};
 $('cas9Dialog').oncancel=e=>{if(busy)e.preventDefault()};
 $('cdsNoticeOk').onclick=()=>$('cdsNotice').close();
+const openPrimerRule=e=>{if(e){e.preventDefault();e.stopPropagation()}if(!$('primerRuleDialog').open)$('primerRuleDialog').showModal()};
+$('primerRuleBadge').onclick=openPrimerRule;
+$('primerRuleBadge').onkeydown=e=>{if(e.key==='Enter'||e.key===' ')openPrimerRule(e)};
+$('primerRuleOk').onclick=()=>$('primerRuleDialog').close();
 /* ---------- v1.4 按钮绑定 ---------- */
 $('btnLook').onclick=openGeneLook;
 $('btnHomolog').onclick=()=>openHomolog('');
@@ -1355,8 +1552,11 @@ $('guideAck').onclick=()=>{introAckReq++;send('introAck',{reqId:introAckReq})};
 $('aboutCopyUrl').onclick=()=>send('copy',{text:'https://gmis.swust.edu.cn/TutorIntroduction/TutorInfo.aspx?zjbh=1020190025'});
 $('lookRun').onclick=runLookupMany;
 $('lookAllHeat').onclick=()=>{if(!lastLookupFound.length){toast('暂无可绘制的已找到基因');return}openHeat(lastLookupFound);$('geneLookDialog').close()};
-$('homologRun').onclick=runHomolog;
-$('homologStop').onclick=()=>{send('cancel');homologLong=false;$('homologStop').hidden=true};
+$('homologRun').onclick=()=>runHomolog({source:'top'});
+$('homologStop').onclick=()=>{send('cancel');setHomologBusyUi(false)};
+document.querySelectorAll('.homologTopDb').forEach(c=>c.addEventListener('change',()=>{
+ document.querySelectorAll('.homologTopDb,.homologResDb').forEach(x=>{if(x.value===c.value)x.checked=c.checked});
+}));
 document.querySelectorAll('#primerTabs button').forEach(b=>b.onclick=()=>switchPrimerTab(b.dataset.primerTab));
 $('primerTmplSource').onchange=()=>{$('primerTmplRow').hidden=$('primerTmplSource').value==='custom'};
 $('primerLoadTmpl').onclick=()=>{
@@ -1375,13 +1575,13 @@ $('heatModeDeg').onclick=()=>switchHeatMode('deg');
 $('heatModeCustom').onclick=()=>switchHeatMode('custom');
 $('heatLoad').onclick=loadHeat;
 $('heatTop50').onclick=()=>{const ds=$('heatDataset').value;if(!ds){toast('请先选择数据集');return}send('topHeatmapGenes',{dataset:ds,limit:50,reqId:++topReq})};
-$('heatSampleBtn').onclick=()=>{$('heatCustomMatrix').value='Gene\tC1\tC2\tC3\nGeneA\t1.2\t-0.5\t0.8\nGeneB\t-1.1\t0.4\t-0.7\nGeneC\t0.3\t0.9\t-1.2'};
+$('heatSampleBtn').onclick=()=>{$('heatCustomMatrix').value='Gene\tC1\tC2\tC3\nGeneA\t1.2\t\t0.8\nGeneB\t-1.1\t0.4\t-0.7\nGeneC\t0.3\t0.9\t-1.2'};
 $('heatPng').onclick=heatExportPNG;
 $('heatTsv').onclick=()=>{if(!heatState.rowLabels.length){toast('暂无矩阵');return}save(heatMatrixTSV(),'heatmap_matrix.tsv')};
 $('heatCopy').onclick=()=>send('copy',{text:heatMatrixTSV()});
 ['heatNorm','heatPalette','heatClusterRow','heatClusterCol','heatShowValues'].forEach(id=>$(id).onchange=drawHeat);
 $('primerDialog').oncancel=()=>{if(primerLong||specLong){send('cancel');primerLong=false;specLong=false}};
-$('homologDialog').oncancel=()=>{if(homologLong){send('cancel');homologLong=false}};
+$('homologDialog').oncancel=()=>{if(homologLong){send('cancel');setHomologBusyUi(false)}};
 $('query').addEventListener('input',scheduleSuggest);
 $('query').addEventListener('blur',()=>setTimeout(hideSuggest,150));
 $('query').addEventListener('keydown',e=>{if(e.key==='Escape')hideSuggest()});
@@ -1446,7 +1646,7 @@ window.poplar.listen(data=>{
   case 'primerSpecificity':renderSpecificity(data);break;
   case 'primerSpecificityError':specLong=false;toast(data.message||'特异性筛查失败');break;
   case 'homolog':renderHomolog(data);break;
-  case 'homologError':homologLong=false;$('homologStop').hidden=true;homologErr(data.message||'同源分析失败');break;
+  case 'homologError':setHomologBusyUi(false);homologErr(data.message||'同源分析失败');break;
   case 'primerCheck':renderPrimerCheck(data);break;
   case 'heatmap':handleHeatmap(data);break;
   case 'datasets':fillDatasets(data);break;
