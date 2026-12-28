@@ -282,3 +282,44 @@ button.mini:hover{background:#e4f3ea;color:#0b4c3c}
  .geneWrap{padding:16px 16px 24px}.geneMetrics>div{padding:0 12px}.geneMetrics strong{font-size:17px}
  .casMetrics{grid-template-columns:repeat(2,1fr)}.casFormGrid{grid-template-columns:1fr 1fr}.casFormGrid label:first-child{grid-column:1/-1}
 }
+
+/* ---------- v1.4 additions ---------- */
+dialog.wide{width:min(1080px,96vw)}
+.inputBox{position:relative;overflow:visible}
+.suggestBox{position:absolute;left:0;right:0;top:100%;background:#fff;border:1px solid #d6dfda;border-radius:9px;box-shadow:0 8px 24px #17342e22;z-index:30;overflow:hidden;max-height:240px;overflow:auto}
+.suggestItem{display:flex;justify-content:space-between;gap:10px;width:100%;padding:9px 12px;border-radius:0;font-size:13px;text-align:left}
+.suggestItem small{color:var(--sub);font-size:11.5px}
+.suggestItem:hover{background:#f0f8f2}
+.suggestVal{font-family:var(--mono)}
+.lookCard{border:1px solid var(--line);border-radius:11px;padding:13px 15px;margin-bottom:12px;background:#fff}
+.lookHead{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.lookHead b{font-size:15px}
+.lookMeta{font-size:12.5px;color:var(--sub);line-height:1.7;margin-top:5px}
+.degMini{margin-top:10px}
+.degMini .dataTable{margin:6px 0}
+.annoWrap{margin-top:8px;display:flex;flex-direction:column;gap:8px}
+.annoGroup{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.annoLab{font-size:12px;color:#557067;flex:none;min-width:52px}
+.annoChip{background:#eef5f0;border:1px solid #d8e8dd;border-radius:6px;padding:3px 8px;font-size:11.5px;color:#235443}
+.tableWrap{overflow:auto;border:1px solid var(--line);border-radius:10px;max-height:280px;margin:10px 0}
+.tableWrap .dataTable{margin:0;border:0}
+.tableWrap td.noteCell{white-space:normal;min-width:180px;color:var(--sub)}
+.up{color:#177a4f}.down{color:#a64914}
+.primerCard{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0;background:#fff}
+.primerSeq{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}
+.primerSeq>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.primerSeq code{font:600 12.5px var(--mono);background:#f4f8f5;border-radius:7px;padding:5px 9px;word-break:break-all}
+.thermoWrap{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0}
+.thermo{background:#f5f8f6;border-radius:8px;padding:6px 9px;font-size:11.5px;color:#33564b}
+.thermo b{display:block;font-size:11px;color:var(--sub);font-weight:500}
+.specBlock{margin-top:10px;border-top:1px dashed #d8e3dd;padding-top:10px}
+.explainBox{background:#f5f8f6;border:1px solid #dbe9df;border-radius:9px;padding:12px 14px;white-space:pre-wrap;font:12px/1.7 var(--mono);color:#25453c;max-height:220px;overflow:auto;margin-top:10px}
+.heatControls{margin:10px 0}
+#heatCanvasWrap{margin-top:12px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff;padding:10px}
+#heatCanvas{display:block}
+#panelVector,#panelCheck{margin-top:4px}
+#panelVector label,#panelCheck label{font-size:13px;margin-top:4px}
+#primerTemplate,#primerInsert,#primerCheckTmpl{border:1px solid #d6dfda;border-radius:9px;background:#f8faf9;padding:10px 12px;font:12.5px/1.6 var(--mono);resize:vertical;width:100%;word-break:break-all}
+#primerResult .casActions{flex-wrap:wrap}
+#primerResult .check{display:flex;align-items:center;gap:6px}
+#heatDialog .fields label{font-size:13px}

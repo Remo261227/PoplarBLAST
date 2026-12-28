@@ -2,6 +2,27 @@
 
 本文件记录 PoplarBLAST 各版本的主要变更（格式参考 Keep a Changelog）。源码在 `main` 分支，发布包见仓库 Releases 页面。
 
+## [v1.4.0] - 2026-12-28
+
+本版主题：参考 xyh1.9.4 的功能思路（仅参考思路与交互设计，未照搬代码），扩展毛果杨与拟南芥本地数据库，新增登录号查询、同源分析、引物设计/载体克隆/引物校验、DEG 热图与首次启动说明。**感谢 xyh 的贡献。**
+
+### 新增
+
+- **数据库扩展（沿用本项目 ptr 路径，保留旧 5 个内置库）**：`genes.sqlite` 新增 `ptr_gene`（34,699）、`ptr_tx`（52,400）、`ptr_alias`（261,297）、`ptr_func`（34,232）、`ptr_deg`（221,173）、`ptr_dataset`（11）、`ptr_contig`（46）表；新增毛果杨 v4.1 `ptr_cds` / `ptr_pep` / `ptr_rna` 库（各 52,400 条）、拟南芥 TAIR10 `ath_pep` 库（48,321 条）、`arabidopsis.sqlite`、`promoters.sqlite`（741 启动子 2000 bp）、`vectors.json`（50 个载体 / 40 种限制酶）；内置 `primer3_core` 2.6.1 与 `oligotm`。
+- **登录号查询**：右上角新增「登录号查询」，一次最多 60 个毛果杨登录号/简写/别名（如 `001g473200`、`001g473200.1`、`001g4732002`、`POPTR_001G473200v4`、蛋白 ID），显示位置、注释、GO/Pfam/InterPro、别名与 DEG 概览，支持加入热图；首页查询框输入简写/别名自动弹出候选下拉并可直接打开基因详情页。
+- **同源分析**：新增「同源分析」按钮，本地 BLASTP 同时检索 741 蛋白库与拟南芥 TAIR10 蛋白库，输出前 N 同源表（一致率、查询覆盖、E 值、得分、坐标）及 AGI/符号/摘要、GO/结构域、DEG 概览；741 同源行可一键载入 741 CDS 或启动子到引物设计。
+- **引物设计**：新增「引物设计」按钮，按 `rxy-primer-design` 与 `primer-design` 汇总技能实现：常规 PCR（产物 100–1000 bp）/ qPCR（70–150 bp）/ 自定义预设，Tm 58–62 ℃、GC 40–60%、长度 18–20–25；输出序列、Tm、GC、产物大小与坐标、惩罚值、退火温度建议、发夹/自互补/末端稳定性/交叉二聚体 TH 与项目命名建议；模板支持 741 CDS、741 启动子、毛果杨 CDS/mRNA（禁用警告）与自定义；支持 pair-aware in-silico PCR 特异性筛查。
+- **载体与克隆**：内置 50 个载体、40 种限制酶；支持插入片段酶切位点扫描（环状载体 wrap 标记）、候选酶与配对建议（间距 ≤3000 bp）、带保护碱基的带尾引物与全长引物建议。
+- **引物校验**：独立页签，输入 F/R（可带 5′ 尾巴全长）输出 Tm/GC、发夹、自互补、3′ 端稳定性与交叉二聚体等热力学指标及阈值提示。
+- **DEG 热图**：新增「热图」按钮，仿 TBtools 式矩阵可视化：本地 DEG 矩阵（11 个数据集，全部/单选，支持简写/别名，最多 60 列）与自定义矩阵；支持原始值/行 z-score/列 z-score、三种色板、行列聚类、显示数值；导出 PNG / 矩阵 TSV / 复制矩阵。
+- **首次启动说明（任务 6）**：首次打开自动弹出软件用途与使用限制对话框；点击「我已了解，开始使用」后在 `%LOCALAPPDATA%\PoplarBLAST\settings.json` 合并写入 `introSeen:true`（不覆盖其他设置），后续启动不再自动弹；「关于」保留查看入口。支持 `POPLARBLAST_SETTINGS_PATH` 隔离自检配置。
+- **界面**：右上角新增「登录号查询」「同源分析」「引物设计」「热图」与「关于」入口；内置使用说明新增「版本更新记录」（v1.1.0 由豪豪子开发，后续版本由 rxy 更新；v1.4.0 注明感谢 xyh 的贡献）。
+
+### 改进
+
+- **CDS 判定顺序调整**：不新增“该序列没有终止密码子”弹窗；先判断是否没有 ATG 或没有终止密码子（含长度非 3 的倍数）→“没有ATG或终止密码子”，该判断优先于内部终止密码子；通过后再判断内部终止密码子→“该基因内部含有终止密码子，燕子博士曾被坑过”。
+- 自检新增登录号简写/别名/注释/DEG、模板来源、热图、载体/引物设计/热力学、引物特异性、同源分析等回归用例；`package.json` 版本更新为 1.4.0；使用说明 `01-ReadMe.txt` 改为 UTF-8 BOM + CRLF 并加入版本更新记录与致谢。
+
 ## [v1.3.1] - 2026-12-28
 
 本版主题：修复 v1.3.0 已登记的几项功能硬伤，不改数据库结构，并同步最终版 `genes.sqlite`。
@@ -76,6 +97,7 @@
 - `Support/VC_redist.x64.exe`（Microsoft Visual C++ v14 x64 运行库）。
 
 [Unreleased]: https://github.com/Remo261227/PoplarBLAST/commits/main
+[v1.4.0]: https://github.com/Remo261227/PoplarBLAST/commits/main
 [v1.3.1]: https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.3.1-win-x64
 [v1.3.0]: https://github.com/Remo261227/PoplarBLAST/commits/main
 [v1.2.0]: https://github.com/Remo261227/PoplarBLAST/commits/main

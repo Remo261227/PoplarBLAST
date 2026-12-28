@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PoplarBLAST 杨树 BLAST 1.3.1 · 毛果杨 / 毛白杨</title>
+<title>PoplarBLAST 杨树 BLAST 1.4.0 · 毛果杨 / 毛白杨</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -15,6 +15,11 @@
 <span class="status"><i></i>本地运行</span>
 <button id="test" class="plain" data-icon="settings">自检</button>
 <button id="add" class="plain" data-icon="plus">添加库</button>
+<button id="btnLook" class="plain" data-icon="search">登录号查询</button>
+<button id="btnHomolog" class="plain" data-icon="prot">同源分析</button>
+<button id="btnPrimer" class="plain" data-icon="dna">引物设计</button>
+<button id="btnHeat" class="plain" data-icon="file">热图</button>
+<button id="btnAbout" class="plain" data-icon="info">关于</button>
 <button id="help" class="plain" data-icon="help">使用说明</button>
 </header>
 <main>
@@ -31,6 +36,7 @@
 <div class="titleRow"><label for="query">查询序列 / 毛果杨登录号</label><div class="inline"><button class="link" id="demo">载入示例</button><button class="link" id="file" data-icon="file">导入文件</button></div></div>
 <div class="inputBox">
 <textarea id="query" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
+<div id="suggestBox" class="suggestBox" hidden></div>
 <div class="textFoot"><span id="count"></span><button id="clear" class="link" disabled>清空</button></div>
 </div>
 <p id="lookupHint" class="lookupHint" hidden></p>
@@ -97,10 +103,10 @@
 <div class="scroll content" id="domainBody"></div>
 </dialog>
 <dialog id="cas9Dialog">
-<div class="titleRow modal"><h2>Cas9 靶点设计</h2><div class="inline"><span class="badge">内置 Cas9 选靶规则</span><button id="closeCas9" class="icon" data-close data-icon="close" aria-label="关闭"></button></div></div>
+<div class="titleRow modal"><h2>Cas9 靶点设计</h2><div class="inline"><span class="badge">rxy-cas9-primer 规则</span><button id="closeCas9" class="icon" data-close data-icon="close" aria-label="关闭"></button></div></div>
 <div class="scroll content cas9Content">
 <div id="cas9Form">
-<p class="note">按内置 <b>Cas9 选靶规则</b>，从完整 CDS 中筛选 NGG 靶点（19/20-bp 双池、19-bp 优先，排除 NGGG、TTTT、GC 异常及间距不足的位点），给出 19/20-bp 靶点综合评分（0–1，本地启发式）、CFD 脱靶风险（越高脱靶风险越大）、位点脱靶率，并预测在所选毛白杨基因组中命中/可敲掉的同源基因。脱靶初筛只使用毛白杨 741 或 GM15，<b>不使用毛果杨 v4.1</b>，且仅统计 NGG PAM 位点；脱靶指标在选靶后计算，不参与靶点淘汰。</p>
+<p class="note">按本机 <b>rxy-cas9-primer</b> 规则，从完整 CDS 中筛选 NGG 靶点（19/20-bp 双池、19-bp 优先，排除 NGGG、TTTT、GC 异常及间距不足的位点），给出 19/20-bp 靶点综合评分（0–1，本地启发式）、CFD 脱靶风险（越高脱靶风险越大）、位点脱靶率，并预测在所选毛白杨基因组中命中/可敲掉的同源基因。脱靶初筛只使用毛白杨 741 或 GM15，<b>不使用毛果杨 v4.1</b>，且仅统计 NGG PAM 位点；脱靶指标在选靶后计算，不参与靶点淘汰。</p>
 <div id="cas9Block" class="cas9Block"><b>模板来自毛果杨 v4.1（Potri. 基因），已锁定。</b><br>按课题规则，毛白杨 Cas9 选靶不能直接用毛果杨序列作模板。请改用毛白杨 741 / GM15 的 CDS；如在别处获得了毛白杨同源 CDS，可清空后手动输入，或点击下方“清空并手动输入毛白杨 CDS”。</div>
 <label for="cas9Seq">完整 CDS（ATG 起始、终止密码子结尾、长度 3 的倍数、无内部终止密码子）<textarea id="cas9Seq" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off" placeholder="粘贴毛白杨 741 / GM15 的完整 CDS 序列（可带 FASTA 标题行与换行）"></textarea></label>
 <p id="cas9SeqInfo" class="seqMeta"></p>
@@ -148,7 +154,7 @@
 <tr><td>核酸</td><td>蛋白质</td><td>BLASTX</td><td>翻译查询后搜索蛋白库</td></tr></tbody></table>
 <h3>CDS 判定、自动翻译与 TBLASTN</h3>
 <p>在核酸模式对核酸库点击「开始比对」时，程序逐个判断每条查询是否为完整 CDS：仅含 A/T/C/G，以 ATG 起始，以 TAA/TAG/TGA 结尾，长度为 3 的倍数，且除末端终止密码子外没有内部终止密码子。完整 CDS 会自动翻译为氨基酸，并同时运行 BLASTN 与 TBLASTN；结果页上方可切换「BLASTN 核酸比对 / TBLASTN 氨基酸比对」，TBLASTN 页可展开查看翻译的氨基酸序列。</p>
-<p>若不是完整 CDS，不会自动翻译，BLASTN 仍照常运行；点击比对时按情况弹出提示：含 ATCG 以外字符（包括 X、数字等无效字符）→“你看看这是cds吗？”；含内部终止密码子 →“该基因内部含有终止密码子，请检查序列”；没有 ATG 或终止密码子（或长度不是 3 的倍数）→“没有ATG或终止密码子”。此时 TBLASTN 页显示“输入序列不是cds，无氨基酸结果”。从毛果杨详情页填入的转录本若注释为不完整 CDS，FASTA 标题会标注“不完整CDS”，点击比对时只运行 BLASTN，不自动翻译 TBLASTN。多条查询混合时，仅对其中完整 CDS 自动翻译并做 TBLASTN。</p>
+<p>若不是完整 CDS，不会自动翻译，BLASTN 仍照常运行；点击比对时按以下优先级弹出提示：① 含 ATCG 以外字符（包括 X、数字等无效字符）→“你看看这是cds吗？”；② 先判断是否没有 ATG 或没有终止密码子（或长度不是 3 的倍数）→“没有ATG或终止密码子”（该判断优先于内部终止密码子）；③ 通过第②项检查后，若序列内部含终止密码子 →“该基因内部含有终止密码子，燕子博士曾被坑过”。此时 TBLASTN 页显示“输入序列不是cds，无氨基酸结果”。从毛果杨详情页填入的转录本若注释为不完整 CDS，FASTA 标题会标注“不完整CDS”，点击比对时只运行 BLASTN，不自动翻译 TBLASTN。多条查询混合时，仅对其中完整 CDS 自动翻译并做 TBLASTN。</p>
 <h3>结构域查看</h3>
 <p>比对结果的每一行都有「结构域」按钮，毛果杨基因详情页也有「查看结构域」。结构域注释来自 NCBI 毛果杨 v4.1 蛋白 GenBank 记录中的 CDD/Pfam Region 注释，已随软件离线内置，不联网。程序优先按查询蛋白序列精确匹配对应的毛果杨蛋白 isoform 显示结构域；若未匹配到完全一致的毛果杨蛋白而只能按基因默认转录本显示时，会明确提示“可能不对应本次命中的具体 isoform”。其他库命中只有在查询蛋白与已知毛果杨蛋白完全一致时，才会回退显示对应注释；自建库、未收录蛋白或毛白杨库未匹配到完全一致蛋白时会说明当前库没有内置结构域注释。</p>
 <h3>Cas9 靶点设计</h3>
@@ -161,7 +167,182 @@
 <h3>参数与文件</h3>
 <p>自动模式下，批次中有短于 30 nt 的核酸查询时，BLASTN 使用 blastn-short。BLASTP 遇到短于 30 aa 的查询也使用短序列模式。短模式的默认 E 值上限为 1000，其他为 1e-5，可手动设置。一次最多 100 条，每条最多 10 万字符，总计最多 100 万字符。导出 TSV 保留当前页签的筛选结果，包含坐标、注释和比对序列。</p>
 <p>比对由本地 <span id="engineAbout"></span> 完成。适用于 Windows 10 / 11 x64。请先将整个文件夹解压，再运行 PoplarBLAST.exe。应用已关闭使用情况报告，可离线使用。</p>
+<h3>版本更新记录</h3>
+<table><thead><tr><th>版本</th><th>作者</th><th>主要更新</th></tr></thead><tbody>
+<tr><td>v1.1.0</td><td>豪豪子</td><td>原版 Windows 源码基线：本地 BLAST 检索界面、结果比对与导出 TSV 的初始版本。</td></tr>
+<tr><td>v1.2.0</td><td>rxy</td><td>新增毛果杨 v4.1 内置库、本地注释、库概览图表与本机自检流程。</td></tr>
+<tr><td>v1.3.0</td><td>rxy</td><td>毛果杨置顶分组、Potri 本地基因详情页、完整 CDS 自动翻译与 BLASTN/TBLASTN 双结果、离线结构域注释、Cas9 靶点设计与页面自检完善。</td></tr>
+<tr><td>v1.3.1</td><td>rxy</td><td>修复 Cas9 毛果杨模板锁绕过、非 NGG PAM 混入脱靶统计、结构域 isoform 错配、CDS 无效字符提示与不完整 CDS 标注、非毛果杨库结构域空态说明，并同步最终版 genes.sqlite。</td></tr>
+<tr><td>v1.4.0</td><td>rxy</td><td>扩展毛果杨 v4.1 CDS / 蛋白质 / mRNA 与拟南芥 TAIR10 蛋白质库（含 11 个转录组 DEG 数据集）；新增登录号批量查询（简写、别名、候选下拉）、本地同源分析、引物设计（参数预设、热力学与特异性筛查、载体克隆方案、引物校验）、DEG 热图（矩阵绘制、聚类、归一化、色板、导出 PNG/TSV）、首次使用用途与限制说明弹窗；CDS 判定顺序调整：先判断是否缺少 ATG 或终止密码子并提示“没有ATG或终止密码子”，通过后再判断序列内部终止密码子（保留原提示“该基因内部含有终止密码子，燕子博士曾被坑过”）。<b>感谢 xyh 的贡献。</b></td></tr>
+</tbody></table>
 </div></dialog>
+<dialog id="welcomeDialog" class="small">
+<div class="titleRow modal"><h2>欢迎使用 PoplarBLAST 杨树 BLAST v1.4 —— 软件用途与使用限制</h2><button class="icon" data-close data-icon="close" aria-label="关闭"></button></div>
+<div class="scroll content">
+<h3>一、软件用途</h3>
+<p>本软件为完全本地离线运行的杨树序列比对与查询工具，内置毛果杨 v4.1（默认库）、毛白杨三倍体 clone741、毛白杨二倍体 GM15（PTv2）参考基因组、741 CDS/蛋白、毛果杨 CDS/蛋白/mRNA 与拟南芥 TAIR10 蛋白库，以及 741 启动子、转录组 DEG 与载体注释库。</p>
+<p>支持核酸/蛋白 BLAST 比对、毛果杨登录号（含简写与别名）查询、本地同源分析、引物设计（参数预设、热力学与特异性初筛）、载体酶切方案、引物校验、DEG 热图、Cas9 候选靶点初筛、结构域/基因注释查看与 FASTA 提取。</p>
+<h3>二、使用限制与注意事项</h3>
+<p>1. <b>参考基因组不等于你的实验材料</b>：clone741 是特定三倍体参考株系组装（57 条染色体），不一定与手头材料三套等位完全一致；GM15 为二倍体组装（38 条染色体），不覆盖第三套等位且存在组装盲区。做 Cas9 选靶或关键引物合成前，必须用实测测序序列核对靶区序列与 PAM 位点。</p>
+<p>2. <b>默认库与坐标红线</b>：默认毛果杨 v4.1 库的坐标和 Potri. 注释属于毛果杨，<b>不能</b>直接当作毛白杨坐标去设计引物、载体或 Cas9；毛白杨选靶与引物设计须使用毛白杨 741/GM15 或实测序列（软件已对毛果杨模板设禁用/锁定提示）。</p>
+<p>3. <b>本地预测仅为初筛参考</b>：Cas9 脱靶初筛基于本地 BLAST-short（只统计 ≤3 错配且仅 NGG PAM，可能漏掉 bulge 等位点），位点脱靶率是初筛位点占比而非真实脱靶概率；引物候选、特异性与同源分析同样只是计算预测，不能替代湿实验验证。</p>
+<p>4. <b>注释覆盖有限</b>：结构域与完整转录本/CDS 注释主要来自毛果杨 v4.1；毛白杨命中大多不显示结构域，不代表该蛋白没有相应结构域；DEG/启动子/载体注释来源于内置本地库，请核对版本与适用条件。</p>
+<p>5. <b>完全离线运行，结果请及时保存</b>：软件不会上传任何序列；关闭后不保留历史比对记录，请及时导出 TSV/FASTA/PNG；自建库与个人设置保存在本机 %LOCALAPPDATA%\PoplarBLAST 目录。</p>
+</div>
+<div class="content" style="padding-top:0">
+<button id="welcomeAck" class="primary big" type="button">我已了解，开始使用</button>
+</div>
+</dialog>
+<dialog id="geneLookDialog">
+<div class="titleRow modal"><h2>登录号查询</h2><button class="icon" data-close data-icon="close" aria-label="关闭"></button></div>
+<div class="scroll content">
+<p>一次输入多个基因 / 转录本 / 别名 / 简写，换行、空格、逗号或中文逗号分隔；最多 60 个。简写如 001g473200、001g473200.1、001g4732002，别名如 POPTR_ 登录号或蛋白 ID。</p>
+<label for="lookInput">待查询登录号</label>
+<textarea id="lookInput" rows="4" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off" placeholder="Potri.001G473200&#10;001g473200.1&#10;POPTR_001G473200"></textarea>
+<div class="casBtnRow">
+<button id="lookRun" class="primary big" type="button" style="flex:1">查询</button>
+<button id="lookAllHeat" class="secondary" type="button">将全部已找到基因绘制热图</button>
+</div>
+<div id="lookStatus" class="note" hidden></div>
+<div id="lookResults"></div>
+</div>
+</dialog>
+<dialog id="homologDialog">
+<div class="titleRow modal"><h2>同源分析</h2><button class="icon" data-close data-icon="close" aria-label="关闭"></button></div>
+<div class="scroll content">
+<div class="fields">
+<label>登录号 / 基因名<input id="homologQuery" type="text" spellcheck="false" placeholder="Potri.001G473200"></label>
+<label>最大命中数<select id="homologMax"><option value="5">5 个</option><option value="10" selected>10 个</option><option value="20">20 个</option></select></label>
+</div>
+<div class="casBtnRow">
+<button id="homologRun" class="primary big" type="button" style="flex:1">运行同源分析</button>
+<button id="homologStop" class="secondary" type="button" hidden>取消</button>
+</div>
+<div id="homologError" class="warn" hidden></div>
+<div id="homologResult"></div>
+</div>
+</dialog>
+<dialog id="primerDialog" class="wide">
+<div class="titleRow modal"><h2>引物设计</h2><button class="icon" data-close data-icon="close" aria-label="关闭"></button></div>
+<div class="tabs" id="primerTabs">
+<button id="tabPrimer" data-primer-tab="panelPrimer" aria-pressed="true">引物设计</button>
+<button id="tabVector" data-primer-tab="panelVector" aria-pressed="false">载体与克隆</button>
+<button id="tabCheck" data-primer-tab="panelCheck" aria-pressed="false">引物校验</button>
+</div>
+<div class="scroll content">
+<div id="panelPrimer">
+<div class="fields">
+<label>模板来源<select id="primerTmplSource">
+<option value="cds741">741 CDS（毛白杨）</option>
+<option value="promoter741">741 启动子（毛白杨）</option>
+<option value="ptr_cds">毛果杨 CDS（仅参考）</option>
+<option value="ptr_rna">毛果杨 mRNA（仅参考）</option>
+<option value="custom">自定义粘贴</option>
+</select></label>
+<label>模板 ID<input id="primerTmplId" type="text" spellcheck="false" placeholder="基因登录号 / 转录本号"></label>
+</div>
+<div class="casBtnRow" id="primerTmplRow">
+<button id="primerLoadTmpl" class="secondary" type="button">载入模板</button>
+<span id="primerTmplMeta" class="note" style="margin:0;flex:1"></span>
+</div>
+<label for="primerTemplate">模板序列（载入后可编辑）<textarea id="primerTemplate" rows="5" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off"></textarea></label>
+<div class="fields">
+<label>基因名（命名用）<input id="primerGeneName" type="text" maxlength="60" spellcheck="false" placeholder="Gene"></label>
+<label>用途<input id="primerPurpose" type="text" maxlength="40" spellcheck="false" placeholder="如 qPCR / 检测"></label>
+<label>重复次数<select id="primerRepeat"><option value="首次">首次</option><option value="2">第 2 套</option><option value="3">第 3 套</option></select></label>
+<label>备选后缀<select id="primerAlt"><option value="无">无</option><option value="a">a</option><option value="b">b</option></select></label>
+</div>
+<p id="primerNamePreview" class="note"></p>
+<div class="fields">
+<label>预设<select id="primerPreset"><option value="pcr">常规 PCR</option><option value="qpcr">qPCR</option><option value="custom">自定义</option></select></label>
+<label>产物大小 min–max<input id="primerProduct" type="text" spellcheck="false" placeholder="100 – 1000"></label>
+<label>Tm min / 最优 / max<input id="primerTm" type="text" spellcheck="false" placeholder="58 – 60 – 62"></label>
+<label>引物长度 min / 最优 / max<input id="primerSize" type="text" spellcheck="false" placeholder="18 – 20 – 25"></label>
+<label>GC min – max<input id="primerGc" type="text" spellcheck="false" placeholder="40 – 60"></label>
+<label>目标区 start / len（可空）<input id="primerTarget" type="text" spellcheck="false" placeholder="如 1 / 600"></label>
+</div>
+<details><summary>高级热力学参数</summary><div class="fields">
+<label>一价盐 mM<input id="primerSaltMon" type="number" step="0.1"></label>
+<label>二价盐 mM<input id="primerSaltDivalent" type="number" step="0.1"></label>
+<label>dNTP mM<input id="primerDntp" type="number" step="0.1"></label>
+<label>DNA 模板 nM<input id="primerDna" type="number" step="0.1"></label>
+<label>返回引物对数<input id="primerNumReturn" type="number" min="1" max="20" value="10"></label>
+</div></details>
+<div class="casBtnRow">
+<button id="primerRun" class="primary big" type="button" style="flex:1">开始设计</button>
+<button id="primerStop" class="secondary" type="button" hidden>取消</button>
+</div>
+<div id="primerRuleNote" class="cas9Block">项目规则：毛白杨不得直接用毛果杨 v4.1 作模板；三倍体杂合存在多拷贝，结果需容忍多拷贝；knat2/6b 书写全名；NAC43 不调控 KNAT7；计算候选不等于实验验证。引物命名只作建议，不写用户 Excel；重名先核对序列，设计第 3 套前先确认前面的扩增情况。</div>
+<div id="primerResult"></div>
+</div>
+<div id="panelVector" hidden>
+<div class="fields">
+<label>载体<select id="primerVector"></select></label>
+<label>已设计引物对（可选）<select id="primerPairSelect"><option value="">— 不加接头 —</option></select></label>
+</div>
+<label for="primerInsert">插入片段序列<textarea id="primerInsert" rows="5" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off"></textarea></label>
+<div class="casBtnRow">
+<button id="primerUseTmpl" class="secondary" type="button">使用设计模板序列</button>
+<button id="primerVectorRun" class="primary big" type="button" style="flex:1">分析载体与酶切位点</button>
+</div>
+<div id="primerVectorResult"></div>
+</div>
+<div id="panelCheck" hidden>
+<div class="fields">
+<label>正向引物 F（5′→3′）<input id="primerCheckF" type="text" spellcheck="false"></label>
+<label>反向引物 R（5′→3′）<input id="primerCheckR" type="text" spellcheck="false"></label>
+</div>
+<label for="primerCheckTmpl">模板序列（可选，用于比对）<textarea id="primerCheckTmpl" rows="4" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off"></textarea></label>
+<div class="fields">
+<label>一价盐 mM（可选）<input id="primerCheckSaltMon" type="number" step="0.1"></label>
+<label>二价盐 mM（可选）<input id="primerCheckSaltDivalent" type="number" step="0.1"></label>
+<label>dNTP mM（可选）<input id="primerCheckDntp" type="number" step="0.1"></label>
+<label>DNA nM（可选）<input id="primerCheckDna" type="number" step="0.1"></label>
+</div>
+<div class="casBtnRow"><button id="primerCheckRun" class="primary big" type="button" style="flex:1">校验引物</button></div>
+<div id="primerCheckResult"></div>
+</div>
+</div>
+</dialog>
+<dialog id="heatDialog" class="wide">
+<div class="titleRow modal"><h2>DEG 热图</h2><button class="icon" data-close data-icon="close" aria-label="关闭"></button></div>
+<div class="scroll content">
+<div class="tabs" id="heatModeTabs">
+<button id="heatModeDeg" aria-pressed="true">本地 DEG 矩阵</button>
+<button id="heatModeCustom" aria-pressed="false">自定义矩阵</button>
+</div>
+<div id="heatDegPanel">
+<label for="heatGenes">基因（登录号 / 简写 / 别名，换行或逗号分隔）<textarea id="heatGenes" rows="4" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off"></textarea></label>
+<div class="fields">
+<label>数据集<select id="heatDataset"><option value="">全部数据集</option></select></label>
+<label>&nbsp;</label>
+</div>
+<div class="casBtnRow">
+<button id="heatLoad" class="primary" type="button">加载矩阵</button>
+<button id="heatTop50" class="secondary" type="button">取该数据集 Top 50</button>
+</div>
+</div>
+<div id="heatCustomPanel" hidden>
+<label for="heatCustomMatrix">粘贴矩阵（第一行表头，第一列行名；Tab / 空格 / 逗号分隔）<textarea id="heatCustomMatrix" rows="5" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off"></textarea></label>
+<div class="casBtnRow"><button id="heatSampleBtn" class="secondary" type="button">粘贴示例</button></div>
+</div>
+<div class="fields heatControls">
+<label>归一化<select id="heatNorm"><option value="raw">原始 log2FC</option><option value="rowZ">按行 z-score</option><option value="colZ">按列 z-score</option></select></label>
+<label>色板<select id="heatPalette"><option value="bwr">蓝-白-红</option><option value="gbr">绿-黑-红</option><option value="wor">白-橙红</option></select></label>
+<label class="check"><input id="heatClusterRow" type="checkbox"> 行聚类</label>
+<label class="check"><input id="heatClusterCol" type="checkbox"> 列聚类</label>
+<label class="check"><input id="heatShowValues" type="checkbox"> 显示数值</label>
+</div>
+<div class="casBtnRow">
+<button id="heatPng" class="secondary" type="button">导出 PNG</button>
+<button id="heatTsv" class="secondary" type="button">导出矩阵 TSV</button>
+<button id="heatCopy" class="secondary" type="button">复制矩阵</button>
+<span id="heatStatus" class="note" style="margin:0;flex:1"></span>
+</div>
+<div id="heatCanvasWrap"><canvas id="heatCanvas"></canvas></div>
+<div id="heatNotes"></div>
+</div>
+</dialog>
 <div id="toast" hidden role="status"></div>
 <script src="lengths.js"></script><script src="app.js"></script>
 </body></html>

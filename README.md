@@ -1,17 +1,23 @@
 # PoplarBLAST · 杨树 BLAST（毛果杨 / 毛白杨）
 
-面向杨树分子生物学日常分析的 Windows 本地序列比对桌面工具：基于 Electron + NCBI BLAST+，内置毛果杨与毛白杨参考基因组、基因注释与结构域信息，支持 Potri. 登录号基因检索、CDS 自动翻译双结果比对和 Cas9 靶点设计。全部计算在本机完成，不联网。
+面向杨树分子生物学日常分析的 Windows 本地序列比对桌面工具：基于 Electron + NCBI BLAST+，内置毛果杨与毛白杨参考基因组、基因注释、结构域、毛果杨 CDS/蛋白/mRNA、拟南芥 TAIR10 蛋白、741 启动子、载体库与转录组 DEG 矩阵，支持 Potri. 登录号（含简写/别名）查询、同源分析、引物设计/载体克隆/引物校验、DEG 热图、CDS 自动翻译双结果比对和 Cas9 靶点设计。全部计算在本机完成，不联网。
 
 - 运行平台：Windows 10 / 11 x64
-- 技术栈：Electron 45.8.2、NCBI BLAST+ 2.17.0、Node.js（Electron 内置）
-- 当前版本：v1.3.1（历史更新见 [CHANGELOG.md](CHANGELOG.md)）
+- 技术栈：Electron 45.8.2、NCBI BLAST+ 2.17.0、primer3_core 2.6.1 / oligotm、Node.js（Electron 内置）
+- 当前版本：v1.4.0（历史更新见 [CHANGELOG.md](CHANGELOG.md)）
 
 > 本仓库只放源码、工具脚本和文档。数据库（约数百 MB 至 GB 级）、BLAST+ 引擎与打包好的 exe 不进 Git，请到 Releases 页面下载完整的 Windows 发布包。
 
 ## 功能
 
+- **v1.4 扩展本地库**：毛果杨 v4.1 CDS / 蛋白质 / mRNA（`ptr_cds`、`ptr_pep`、`ptr_rna`，各 52,400 条）、拟南芥 TAIR10 蛋白质（`ath_pep`，48,321 条）、741 启动子（`promoters.sqlite`）、50 个载体 / 40 种限制酶（`vectors.json`）、11 个转录组 DEG 数据集（221,173 行）；保留原五个内置库。
+- **登录号查询**：右上角「登录号查询」支持一次最多 60 个毛果杨登录号/简写/`POPTR_` 别名/蛋白 ID，显示位置、注释、GO/Pfam/InterPro、DEG 概览并可加入热图；首页查询框输入简写自动弹出候选下拉。
+- **同源分析**：本地 BLASTP 同时检索 741 蛋白库与拟南芥 TAIR10 蛋白库，输出同源表、拟南芥 AGI/摘要、GO/结构域/DEG 概览；741 同源行可载入 741 CDS/启动子到引物设计。
+- **引物设计 / 载体克隆 / 引物校验**：按 rxy-primer-design 与 primer-design 技能实现 primer3 引物设计（PCR/qPCR/自定义）、热力学 TH、pair-aware 特异性筛查、50 载体/40 酶酶切方案与带尾引物建议、独立引物校验；毛果杨模板带禁用警告。
+- **DEG 热图**：仿 TBtools 式矩阵可视化，支持本地 DEG 矩阵（简写/别名、11 数据集）与自定义矩阵、原始值/行/列 z-score、三种色板、行列聚类、数值显示，导出 PNG/TSV。
+- **首次启动说明**：首次打开弹出软件用途与使用限制，确认后写入 `%LOCALAPPDATA%\PoplarBLAST\settings.json`（`introSeen` 合并写入），之后不再自动弹出；「关于」可随时重看。
 - **五个内置本地库**：毛果杨 v4.1 基因组（默认）、毛白杨 741 基因组、毛白杨 GM15 基因组、毛白杨 741 CDS、毛白杨 741 蛋白质；同一基因组核酸用 BLASTN（完整 CDS 自动加跑 TBLASTN），蛋白库核酸用 BLASTX、蛋白用 BLASTP。
-- **Potri. 登录号本地基因检索**：在查询框输入 Potri. 基因或转录本号并点「检索基因」，直接打开基因详情页（默认选完整且最长的 CDS，可切换转录本，查看/复制 CDS 与蛋白、查看结构域）。
+- **Potri. 登录号本地基因检索**：在查询框输入 Potri. 基因或转录本号（含简写/别名）并点「检索基因」，直接打开基因详情页（默认选完整且最长的 CDS，可切换转录本，查看/复制 CDS 与蛋白、查看结构域）。
 - **完整 CDS 自动翻译与双结果**：识别完整 CDS（ATG 起始、TAA/TAG/TGA 结尾、长度为 3 的倍数、无内部终止密码子）后自动翻译，同屏给出「BLASTN 核酸比对 / TBLASTN 氨基酸比对」两个页签。
 - **结构域注释**：结构域来自 NCBI 毛果杨 v4.1 蛋白 GenBank 记录的 CDD/Pfam Region 注释，离线内置；仅毛果杨蛋白有覆盖。结果行查询优先按查询蛋白精确匹配对应 isoform，无法精确匹配时回退默认转录本并明确提示。
 - **Cas9 靶点设计**：从完整 CDS 选择 2–4 个靶点（默认 3），给出综合评分（本地启发式）、CFD max/sum、位点脱靶率（≤3 错配，仅统计 NGG PAM）、在所选毛白杨基因组中预测可敲掉的同源基因，以及接头引物/通用引物/二轮引物表，可复制或导出 TSV。脱靶初筛只使用毛白杨 741 或 GM15，不使用毛果杨 v4.1；毛果杨模板（含裸 CDS 精确匹配）会被锁定并拒绝设计。
@@ -44,9 +50,12 @@
 resources/app/    Electron 应用源码
   main.cjs          主进程（窗口、IPC、文件对话框）
   preload.cjs       预加载脚本
-  engine.cjs        BLAST 引擎封装（建库、比对、提取、结构域、基因检索）
+  engine.cjs        BLAST 引擎封装（建库、比对、提取、结构域、基因检索、模板）
   diagnostic.cjs    本机自检
   cas9.cjs          Cas9 靶点设计与脱靶初筛
+  primer.cjs        引物设计、热力学校验、特异性筛查、载体克隆方案
+  homolog.cjs       同源分析（741 + TAIR10 BLASTP）
+  heatmap.cjs       DEG 热图矩阵构建
   ui/               前端界面（index.html、app.js、style.css、lengths.js）
   entry.cjs、package.json、samples.json、leaf.ico、leaf.png
 tools/            数据库构建脚本（从 NCBI GFF/FASTA 生成 genes.sqlite 注释表）
@@ -77,6 +86,10 @@ PoplarBLAST/
 | 毛白杨 GM15 基因组 + 注释 | PTv2，GCA_018804465.1 | NCBI |
 | 毛白杨 741 CDS / 蛋白质 | GWHBJCQ00000000 | 同上注释 |
 | 毛果杨结构域 | CDD/Pfam Region | NCBI 蛋白 GenBank 记录 |
+| 毛果杨 CDS / 蛋白 / mRNA（v1.4） | v4.1，GCA_000002775.4 | NCBI |
+| 拟南芥 TAIR10 蛋白与注释（v1.4） | TAIR10 | 本地内置库 |
+| 741 启动子 / 转录组 DEG（v1.4） | 毛白杨 741 | 本地内置库（11 个数据集） |
+| 载体与限制酶（v1.4） | vectors.json（50 载体 / 40 酶） | 本地内置库 |
 
 基因组与注释数据的版权归原发布方所有，本仓库不包含、也不再分发原始数据文件；使用时请遵守各数据发布方的授权与引用要求。
 
@@ -92,12 +105,13 @@ PoplarBLAST/
 
 完整变更说明见 [CHANGELOG.md](CHANGELOG.md)。
 
-| 版本 | 日期 | 主要更新 | 发布包 |
-|---|---|---|---|
-| v1.3.1 | 2026-12-28 | 修复 Cas9 毛果杨模板锁绕过、非 NGG PAM 混入脱靶统计、结果行结构域 isoform 错配、非毛果杨库结构域空态提示、CDS 无效字符提示与不完整 CDS 标注；同步最终数据库 | [v1.3.1-win-x64](https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.3.1-win-x64) |
-| v1.3.0 | 2026-12-26 | 毛果杨置顶为默认库；Potri. 本地基因详情、结构域注释、完整 CDS 自动翻译（BLASTN + TBLASTN 双结果）；Cas9 靶点设计（评分、脱靶率、同源基因预测、引物表） | 源码在 `main`，Windows 包尚未上传 Releases |
-| v1.2.0 | 2026-12-26 | 新增第五个内置库：毛果杨 v4.1 基因组（GCA_000002775.4，19 条染色体 + 27 scaffold，34,699 个基因），下拉、染色体图、自检同步更新 | Windows 包尚未上传 Releases |
-| v1.1.0 | 2026-12-26 | 首个 Windows x64 公开版：毛白杨 741 / GM15 基因组、741 CDS / 蛋白质四个内置库，BLASTN/TBLASTN/BLASTX/BLASTP、命中详情、FASTA 提取、TSV 导出、自建库、自检 | [v1.1.0-win-x64](https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.1.0-win-x64) |
+| 版本 | 日期 | 作者 | 主要更新 | 发布包 |
+|---|---|---|---|---|
+| v1.4.0 | 2026-12-28 | rxy | 扩展毛果杨/拟南芥/741 启动子/载体/DEG 数据库；新增登录号查询、同源分析、引物设计（热力学、特异性、载体克隆、校验）、DEG 热图、首次启动说明；调整 CDS 判定顺序。**感谢 xyh 的贡献** | 源码在 `main` |
+| v1.3.1 | 2026-12-28 | rxy | 修复 Cas9 毛果杨模板锁绕过、非 NGG PAM 混入脱靶统计、结果行结构域 isoform 错配、非毛果杨库结构域空态提示、CDS 无效字符提示与不完整 CDS 标注；同步最终数据库 | [v1.3.1-win-x64](https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.3.1-win-x64) |
+| v1.3.0 | 2026-12-26 | rxy | 毛果杨置顶为默认库；Potri. 本地基因详情、结构域注释、完整 CDS 自动翻译（BLASTN + TBLASTN 双结果）；Cas9 靶点设计（评分、脱靶率、同源基因预测、引物表） | 源码在 `main`，Windows 包尚未上传 Releases |
+| v1.2.0 | 2026-12-26 | rxy | 新增第五个内置库：毛果杨 v4.1 基因组（GCA_000002775.4，19 条染色体 + 27 scaffold，34,699 个基因），下拉、染色体图、自检同步更新 | Windows 包尚未上传 Releases |
+| v1.1.0 | 2026-12-26 | 豪豪子 | 由“豪豪子”开发的首个 Windows x64 公开版：毛白杨 741 / GM15 基因组、741 CDS / 蛋白质四个内置库，BLASTN/TBLASTN/BLASTX/BLASTP、命中详情、FASTA 提取、TSV 导出、自建库、自检 | [v1.1.0-win-x64](https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.1.0-win-x64) |
 
 ## 开发
 

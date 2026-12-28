@@ -11,7 +11,8 @@ const {pipeline}=require('node:stream/promises');
 const {DatabaseSync}=require('node:sqlite');
 const cas9=require('./cas9.cjs');
 const cfd=require('./cfd.json');
-const builtins=['pt741','gm15','ptr','cds','pep'];
+const proteome=new Set(['pep','ptr_pep','ath_pep']);
+const builtins=['pt741','gm15','ptr','cds','pep','ptr_cds','ptr_pep','ptr_rna','ath_pep'];
 const tools=['blastn','tblastn','blastp','blastx','blastdbcmd','makeblastdb'];
 const fields='6 qseqid saccver pident length qstart qend sstart send evalue bitscore qlen slen qframe sframe mismatch gaps qseq sseq stitle';
 const validKey=k=>typeof k==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(k);
@@ -40,7 +41,7 @@ class Blast {
   }).sort((a,b)=>a.name.localeCompare(b.name,'zh-Hans'));
  }
  target(k){
-  if(builtins.includes(k))return {dir:path.join(this.refs,k),prot:k==='pep'};
+  if(builtins.includes(k))return {dir:path.join(this.refs,k),prot:proteome.has(k)};
   const db=this.list().find(x=>x.key===k);
   expect(db,'找不到所选本地库。请重新打开软件或重新导入。');
   return {dir:path.join(this.library,k),prot:db.prot};
@@ -48,9 +49,13 @@ class Blast {
  check(){
   for(const tool of tools)expect(fs.existsSync(path.join(this.bin,tool+this.suffix)),noData);
   for(const k of builtins){
-   for(const ext of ['sq','in','hr','sd','si'])expect(fs.existsSync(path.join(this.refs,k,'ref.'+(k==='pep'?'p':'n')+ext)),noData);
+   const ext=proteome.has(k)?'p':'n';
+   for(const e of ['sq','in','hr','sd','si'])expect(fs.existsSync(path.join(this.refs,k,'ref.'+ext+e)),noData);
   }
-  expect(fs.existsSync(path.join(this.refs,'genes.sqlite')),noData);
+  for(const f of ['genes.sqlite','arabidopsis.sqlite','promoters.sqlite','vectors.json'])
+   expect(fs.existsSync(path.join(this.refs,f)),noData);
+  for(const f of ['primer3_core','oligotm'])
+   expect(fs.existsSync(path.join(this.bin,f+this.suffix)),noData);
  }
  // Only fixed program names are executable. BLAST reads the query via stdin and
  // opens the database through its relative prefix, avoiding non-ASCII arguments.
@@ -150,33 +155,155 @@ class Blast {
  }
  normalizePotri(raw){
   const s=String(raw||'').trim();
-  const m=s.match(/^(potri)\.(?:(\d{3})g(\d{6})|(t)(\d{6}))(?:\.(\d+))?$/i);
-  if(!m)return null;
-  const gene=m[2]?`Potri.${m[2]}G${m[3]}`:`Potri.T${m[5]}`;
-  return {gene,transcript:m[6]?`${gene}.${m[6]}`:null};
+  let m=s.match(/^(potri)\.(?:(\d{3})g(\d{6})|(t)(\d{6}))(?:\.(\d+))?$/i);
+  if(m){
+   const gene=m[2]?`Potri.${m[2]}G${m[3]}`:`Potri.T${m[5]}`;
+   return {gene,transcript:m[6]?`${gene}.${m[6]}`:null,loose:false,ambiguous:false};
+  }
+  m=s.match(/^(?:(\d{3})g(\d{6})|(\d{3})(\d{6}))(?:([.\-])(\d{1,2})|(\d{1,2}))?$/i);
+  if(m){
+   const num=m[1]||m[3],six=m[2]||m[4],suf=m[6]||m[7]||null,explicit=!!m[6];
+   const gene=`Potri.${num}G${six}`;
+   return {gene,transcript:suf?`${gene}.${suf}`:null,loose:true,ambiguous:!!suf&&!explicit};
+  }
+  m=s.match(/^(?:potri\.)?t(\d{6})(?:\.?(\d{1,2}))?$/i);
+  if(m){
+   const gene=`Potri.T${m[1]}`;
+   return {gene,transcript:m[2]?`${gene}.${m[2]}`:null,loose:true,ambiguous:!!m[2]};
+  }
+  return null;
  }
- lookup(raw){
-  const parsed=this.normalizePotri(raw);
-  if(!parsed)return {found:false,error:'仅支持 Potri. 开头的毛果杨基因名或转录本号，例如 Potri.001G473200 或 Potri.001G473200.1。'};
+ _table(sql,name){
+  try{return !!sql.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name)}catch{return false}
+ }
+ _suggestions(sql,s){
+  const out=[],seen=new Set();
+  const push=(value,kind,label)=>{if(value&&!seen.has(value)){seen.add(value);out.push({value,kind,label})}};
+  const check=(gene,tx)=>{
+   if(tx&&sql.prepare('SELECT 1 FROM transcript WHERE id=?').get(tx))push(tx,'transcript','转录本 · '+tx);
+   if(gene&&(sql.prepare('SELECT 1 FROM transcript WHERE gene=? LIMIT 1').get(gene)||(this._table(sql,'ptr_gene')&&sql.prepare('SELECT 1 FROM ptr_gene WHERE gene=?').get(gene))))
+    push(gene,'gene','基因 · '+gene);
+  };
+  const loose=this.normalizePotri(s);
+  if(loose){check(loose.gene,loose.transcript);return out.slice(0,20)}
+  // prefix completion for Potri / shorthand / alias
+  let pat=null;
+  let m=s.match(/^(?:potri\.)?(?:(\d{3})g?(\d{0,6})(?:\.(\d{0,2}))?|t(\d{0,6})(?:\.(\d{0,2}))?)$/i);
+  if(m){
+   pat=m[4]!==undefined?`Potri.T${m[4]}%`:`Potri.${m[1]}G${m[2]}%`;
+   for(const r of sql.prepare('SELECT gene FROM ptr_gene WHERE gene LIKE ? ORDER BY gene LIMIT 12').all(pat))push(r.gene,'gene','基因 · '+r.gene);
+   for(const r of sql.prepare('SELECT id FROM transcript WHERE id LIKE ? ORDER BY id LIMIT 12').all(pat.replace('%','.%')+'%'))push(r.id,'transcript','转录本 · '+r.id);
+  }
+  if(this._table(sql,'ptr_alias')){
+   const q=s.toUpperCase().includes('POPTR')||/^[A-Z]{2,}\d/i.test(s)?s.toUpperCase()+'%':s+'%';
+   for(const r of sql.prepare('SELECT q,kind,target FROM ptr_alias WHERE q LIKE ? COLLATE NOCASE ORDER BY length(q),q LIMIT 12').all(q)){
+    if(!out.some(x=>x.value===r.q))out.push({value:r.q,kind:'alias',label:(r.kind==='gene'?'别名→基因 ':(r.kind==='tx'?'别名→转录本 ':'别名→蛋白 '))+r.target});
+   }
+  }
+  return out.slice(0,20);
+ }
+ suggest(raw){
+  const s=String(raw||'').trim();
+  if(!s)return {suggestions:[]};
+  const sql=new DatabaseSync(path.join(this.refs,'genes.sqlite'),{readOnly:true});
+  try{return {suggestions:this._suggestions(sql,s)}}finally{sql.close()}
+ }
+ _resolveInput(sql,raw,auto=false){
+  const s=String(raw||'').trim().replace(/\s+/g,'');
+  if(!s)return {error:'请输入毛果杨登录号、基因名或别名。'};
+  let p=this.normalizePotri(s),viaAlias='';
+  const exists=p&&(p.transcript?sql.prepare('SELECT 1 FROM transcript WHERE id=?').get(p.transcript):false);
+  if((!p||(!exists&&p.loose))&&this._table(sql,'ptr_alias')){
+   const tries=[s,s.replace(/\.v4\.1$/i,'')];
+   let a=null;
+   for(const q of tries){a=sql.prepare('SELECT q,kind,target FROM ptr_alias WHERE q=? COLLATE NOCASE').get(q);if(a)break}
+   if(a){
+    viaAlias=a.q;
+    if(a.kind==='gene')p={gene:a.target,transcript:null,loose:false,ambiguous:false};
+    else{
+     const tx=sql.prepare('SELECT id,gene FROM transcript WHERE id=?').get(a.target);
+     if(tx)p={gene:tx.gene,transcript:tx.id,loose:false,ambiguous:false};
+     else p={gene:a.target.replace(/\.v4\.1$/i,'').split('.')[0],transcript:null,loose:false,ambiguous:false};
+    }
+   }
+  }
+  if(!p)return {error:'仅支持毛果杨 Potri. 登录号、简写（如 001g473200、001g473200.1、001g4732002）、POPTR_ 基因座名或蛋白 ID；例如 Potri.001G473200 或 Potri.001G473200.1。'};
+  if(p.ambiguous&&!auto){
+   const sug=[];
+   const g=p.gene,tx=p.transcript;
+   if(tx&&sql.prepare('SELECT 1 FROM transcript WHERE id=?').get(tx))sug.push({value:tx,kind:'transcript',label:'转录本 · '+tx});
+   if(sql.prepare('SELECT 1 FROM transcript WHERE gene=? LIMIT 1').get(g))sug.push({value:g,kind:'gene',label:'基因 · '+g});
+   if(sug.length>1)return {ambiguous:true,suggestions:sug,error:'该简写同时可对应基因与转录本，请在下拉候选里选择后再查询。'};
+  }
+  if(p.ambiguous&&auto&&p.transcript&&sql.prepare('SELECT 1 FROM transcript WHERE id=?').get(p.transcript))p={...p,loose:false};
+  return {gene:p.gene,transcript:p.transcript,viaAlias};
+ }
+ _lookup(raw,auto){
   const sql=new DatabaseSync(path.join(this.refs,'genes.sqlite'),{readOnly:true});
   try{
-   const rows=sql.prepare('SELECT id,gene,protein,product,cds,cds_len,aa,aa_len,complete,selected,strand,chr,lo,hi,gff_partial FROM transcript WHERE gene=? ORDER BY selected DESC,complete DESC,cds_len DESC,id').all(parsed.gene);
-   if(!rows.length)return {found:false,gene:parsed.gene,error:`未找到毛果杨基因 ${parsed.gene}。`};
-   const picked=parsed.transcript?rows.find(r=>r.id===parsed.transcript):(rows.find(r=>r.selected===1)||rows[0]);
-   if(!picked)return {found:false,gene:parsed.gene,error:`基因 ${parsed.gene} 下未找到转录本 ${parsed.transcript}。`};
-   const meta=sql.prepare('SELECT g.id AS contig,g.lo,g.hi,g.strand,g.acc,c.alias FROM gene g LEFT JOIN contig c ON c.id=g.id WHERE g.name=? LIMIT 1').get(parsed.gene)||{};
-   const summary=r=>({
-    id:r.id,protein:r.protein,product:r.product,cdsLen:r.cds_len,aaLen:r.aa_len,
-    complete:!!r.complete,selected:r.id===picked.id,gffPartial:!!r.gff_partial,
-    cds:r.cds,aa:r.aa,chr:r.chr,strand:r.strand
+   const r=this._resolveInput(sql,raw,auto);
+   if(r.error)return {found:false,error:r.error,...(r.ambiguous?{ambiguous:true,suggestions:r.suggestions}:{})};
+   const gene=r.gene;
+   const rows=sql.prepare('SELECT id,gene,protein,product,cds,cds_len,aa,aa_len,complete,selected,strand,chr,lo,hi,gff_partial FROM transcript WHERE gene=? ORDER BY selected DESC,complete DESC,cds_len DESC,id').all(gene);
+   if(!rows.length){
+    if(this._table(sql,'ptr_gene')){
+     const pg=sql.prepare('SELECT * FROM ptr_gene WHERE gene=?').get(gene);
+     if(pg)return {found:false,gene,error:`基因 ${gene} 在 ptr_gene 有记录，但 transcript 表无可用转录本。`};
+    }
+    return {found:false,gene,error:`未找到毛果杨基因 ${gene}。`};
+   }
+   const picked=r.transcript?rows.find(x=>x.id===r.transcript):(rows.find(x=>x.selected===1)||rows[0]);
+   if(!picked)return {found:false,gene,error:`基因 ${gene} 下未找到转录本 ${r.transcript}。`};
+   const meta=sql.prepare('SELECT g.id AS contig,g.lo,g.hi,g.strand,g.acc,c.alias FROM gene g LEFT JOIN contig c ON c.id=g.id WHERE g.name=? LIMIT 1').get(gene)||{};
+   const txAttrs={};
+   if(this._table(sql,'ptr_tx'))for(const t of sql.prepare('SELECT tid,tidv,n_exons,mrna_len,cds_len,pep_len,protein_id,primary_iso FROM ptr_tx WHERE gene=?').all(gene))txAttrs[t.tid]=t;
+   const summary=x=>({
+    id:x.id,protein:x.protein,product:x.product,cdsLen:x.cds_len,aaLen:x.aa_len,
+    complete:!!x.complete,selected:x.id===picked.id,gffPartial:!!x.gff_partial,
+    cds:x.cds,aa:x.aa,chr:x.chr,strand:x.strand,
+    mrnaLen:txAttrs[x.id]?.mrna_len??null,nExons:txAttrs[x.id]?.n_exons??null,
+    proteinId:(txAttrs[x.id]?.protein_id??x.protein)||''
    });
-   return {
-    found:true,gene:parsed.gene,contig:meta.contig||picked.chr,chr:meta.alias||meta.contig||picked.chr,
+   let ptrGene=null,annotation=null,aliases=[],deg=[],degSummary={total:0,datasets:[]};
+   if(this._table(sql,'ptr_gene'))ptrGene=sql.prepare('SELECT * FROM ptr_gene WHERE gene=?').get(gene)||null;
+   if(this._table(sql,'ptr_func')){
+    const fn=sql.prepare('SELECT * FROM ptr_func WHERE gene=?').get(gene);
+    const split=s=>String(s||'').split(/[;；]\s*/).map(x=>x.trim()).filter(Boolean);
+    if(fn)annotation={symbol:fn.symbol||'',protein:fn.protein||'',goBp:split(fn.go_bp),goMf:split(fn.go_mf),goCc:split(fn.go_cc),
+     goBpRaw:fn.go_bp||'',goMfRaw:fn.go_mf||'',goCcRaw:fn.go_cc||'',family:fn.family||'',pfam:split(fn.pfam),interpro:split(fn.interpro),
+     pfamRaw:fn.pfam||'',interproRaw:fn.interpro||'',nUniprot:fn.n_uniprot??0};
+   }
+   if(this._table(sql,'ptr_alias')){
+    const seen=new Set([gene,picked.id]);
+    const add=x=>{if(x&&!seen.has(x)){seen.add(x);aliases.push(x)}};
+    add(meta.acc);
+    for(const q of [gene,picked.id,picked.protein,picked.id+'.v4.1',gene+'.v4.1']){
+     for(const a of sql.prepare('SELECT q FROM ptr_alias WHERE target=? COLLATE NOCASE OR q=? COLLATE NOCASE LIMIT 20').all(q,q))add(a.q);
+    }
+    aliases=aliases.slice(0,30);
+   }
+   if(this._table(sql,'ptr_deg')){
+    const dr=sql.prepare('SELECT dataset,contrast_id,treatment,duration,tissue,comparison,log2fc,pval,padj,direction,n_rep,note FROM ptr_deg WHERE base=? ORDER BY dataset,contrast_id').all(gene);
+    deg=dr.map(x=>({...x}));
+    const by={};
+    for(const x of dr){const d=by[x.dataset]||(by[x.dataset]={dataset:x.dataset,count:0,up:0,down:0});d.count++;if(x.direction==='up')d.up++;else if(x.direction==='down')d.down++;}
+    degSummary={total:dr.length,datasets:Object.values(by).sort((a,b)=>b.count-a.count)};
+   }
+   const result={
+    found:true,gene,contig:meta.contig||picked.chr,chr:meta.alias||meta.contig||picked.chr,
     lo:meta.lo??picked.lo,hi:meta.hi??picked.hi,strand:meta.strand||picked.strand,acc:meta.acc||'',
     selectedId:picked.id,transcript:{...summary(picked)},
-    transcripts:rows.map(summary)
+    transcripts:rows.map(summary),
+    ptrGene,annotation,aliases,degSummary,deg:deg.slice(0,500),degTotal:deg.length
    };
+   if(r.viaAlias)result.viaAlias=r.viaAlias;
+   return result;
   }finally{sql.close()}
+ }
+ lookup(raw){return this._lookup(raw,false)}
+ lookupMany(queries){
+  expect(Array.isArray(queries)&&queries.length>=1&&queries.length<=60,'批量查询需要 1–60 个登录号。');
+  return {results:queries.map(q=>({query:String(q),...this._lookup(q,true)}))};
  }
  ptrCdsMatch(seq){
   const s=String(seq||'').toUpperCase().replace(/U/g,'T');
@@ -270,6 +397,82 @@ class Blast {
   }
   result.poolTotals={'19bp':total19,'20bp':total20};
   return result;
+ }
+ async homolog(data,signal){
+  return require('./homolog.cjs').analyze(this,data||{},signal);
+ }
+ async primerDesign(data,signal){
+  return require('./primer.cjs').design(this,data||{},signal);
+ }
+ async primerSpecificity(data,signal){
+  return require('./primer.cjs').specificity(this,data||{},signal);
+ }
+ async primerCheck(data,signal){
+  return require('./primer.cjs').check(this,data||{},signal);
+ }
+ vectors(){
+  return require('./primer.cjs').vectorList(this);
+ }
+ vectorScheme(data){
+  return require('./primer.cjs').vectorScheme(this,data||{});
+ }
+ heatmap(data){
+  return require('./heatmap.cjs').buildMatrix(this,data||{});
+ }
+ datasets(){
+  return require('./heatmap.cjs').listDatasets(this);
+ }
+ topHeatmapGenes(data){
+  const mod=require('./heatmap.cjs');
+  return mod.topGenesForDataset?mod.topGenesForDataset(this,data||{}):{ok:false,error:'未实现 topGenesForDataset'};
+ }
+ async template(data={},signal){
+  const source=String(data.source||'');
+  const raw=String(data.id||'').trim();
+  expect(raw&&raw.length<=80&&/^[A-Za-z0-9_.-]+$/.test(raw),'请输入有效的模板 ID（字母、数字、点、下划线）。');
+  if(source==='promoter741'){
+   const sql=new DatabaseSync(path.join(this.refs,'promoters.sqlite'),{readOnly:true});
+   try{
+    const r=sql.prepare('SELECT gene_acc,gene_name,chr,chr_alias,strand,tss,upstream,seq FROM pt741_promoter WHERE gene_acc=? OR gene_name=? LIMIT 1').get(raw,raw);
+    expect(r,`741 启动子库未找到 ${raw}。请填写 741 基因登录号（GWHGBJCQ…）或基因名（P.x_tomentosa…）。`);
+    return {ok:true,sequence:r.seq.toUpperCase(),name:`${r.gene_acc} (${r.gene_name}) 启动子`,source:'741启动子',
+     length:r.seq.length,meta:r,warning:'741 启动子为参考基因组 TSS 上游 2000 bp（表内已按转录方向给出），请核对 5′→3′ 方向后使用。'};
+   }finally{sql.close()}
+  }
+  if(source==='cds741'){
+   let tid=raw;
+   if(!/^GWHTBJCQ\d+$/i.test(raw)){
+    const sql=new DatabaseSync(path.join(this.refs,'promoters.sqlite'),{readOnly:true});
+    try{
+     const r=sql.prepare('SELECT tid,gene_acc,gene_name,protein_id FROM pt741_tx WHERE gene_acc=? OR gene_name=? OR tid=? ORDER BY primary_iso DESC,cds_len DESC LIMIT 1').get(raw,raw,raw);
+     expect(r,`741 转录本表未找到 ${raw}。请填写 CDS 条目（GWHTBJCQ…）、基因登录号（GWHGBJCQ…）或基因名（P.x_tomentosa…）。`);
+     tid=r.tid;
+    }finally{sql.close()}
+   }else{tid=raw.toUpperCase()}
+   const {dir}=this.target('cds');
+   const {out}=await this.execute('blastdbcmd',['-db','ref','-entry',tid,'-outfmt','%s'],dir,{signal,maxBytes:8*1024*1024});
+   const seq=out.replace(/\s/g,'').toUpperCase();
+   expect(seq.length>=30,`741 CDS 库未找到有效序列 ${tid}。`);
+   return {ok:true,sequence:seq,name:tid,source:'741 CDS',length:seq.length,meta:{tid},warning:''};
+  }
+  if(source==='ptr_cds'||source==='ptr_rna'){
+   const got=this._lookup(raw,true);
+   expect(got.found,got.error||`未找到 ${raw}。`);
+   if(source==='ptr_cds'){
+    const tx=got.transcript;
+    expect(tx&&tx.cds&&tx.cds.length>=30,`转录本 ${tx?.id||raw} 没有可用 CDS。`);
+    return {ok:true,sequence:tx.cds.toUpperCase(),name:tx.id+' CDS',source:'毛果杨 v4.1 CDS（仅参考）',length:tx.cds.length,meta:{tx:tx.id,gene:got.gene},
+     warning:'课题规则 C1：毛白杨引物设计禁止直接用毛果杨 v4.1 序列作模板；此序列仅供比对/参考，正式下单请改用 741 或实测序列。'};
+   }
+   const sql=new DatabaseSync(path.join(this.refs,'genes.sqlite'),{readOnly:true});
+   try{
+    const row=sql.prepare('SELECT mrna FROM ptr_tx WHERE tid=?').get(got.selectedId);
+    expect(row&&row.mrna&&row.mrna.length>=30,`转录本 ${got.selectedId} 没有 mRNA 序列。`);
+    return {ok:true,sequence:row.mrna.toUpperCase(),name:got.selectedId+' mRNA',source:'毛果杨 v4.1 mRNA（仅参考）',length:row.mrna.length,meta:{tx:got.selectedId,gene:got.gene},
+     warning:'课题规则 C1：毛白杨引物设计禁止直接用毛果杨 v4.1 序列作模板；此序列仅供比对/参考，正式下单请改用 741 或实测序列。'};
+   }finally{sql.close()}
+  }
+  throw new Error('未知模板来源。');
  }
  async extract(data,signal){
   const {key,id,lo,hi,reverse}=data,{dir,prot}=this.target(key);
