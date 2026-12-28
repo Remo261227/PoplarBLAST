@@ -30,6 +30,7 @@
 <label for="db">目标数据库</label>
 <div class="select"><select id="db"></select></div>
 <p id="method"></p>
+<p id="groupRouteBar" class="groupRoute" hidden>核酸检索目标：<button type="button" class="link" id="groupRouteCds" aria-pressed="true">查 CDS 库</button><span class="groupRouteSep">·</span><button type="button" class="link" id="groupRouteGenome" aria-pressed="false">查基因组</button></p>
 </div>
 <div class="block query">
 <div class="titleRow"><label for="query">查询序列 / 毛果杨登录号</label><div class="inline"><button class="link" id="demo">载入示例</button><button class="link" id="file" data-icon="file">导入文件</button></div></div>
@@ -105,7 +106,7 @@
 <div class="titleRow modal"><h2>Cas9 靶点设计</h2><div class="inline"><span class="badge">rxy-cas9-primer 规则</span><button id="closeCas9" class="icon" data-close data-icon="close" aria-label="关闭"></button></div></div>
 <div class="scroll content cas9Content">
 <div id="cas9Form">
-<p class="note">按本机 <b>rxy-cas9-primer</b> 规则，从完整 CDS 中筛选 NGG 靶点（19/20-bp 双池、19-bp 优先，排除 NGGG、TTTT、GC 异常及间距不足的位点），给出 19/20-bp 靶点综合评分（0–1，本地启发式）、CFD 脱靶风险（越高脱靶风险越大）、位点脱靶率，并预测在所选毛白杨基因组中命中/可敲掉的同源基因。脱靶初筛只使用毛白杨 741 或 GM15，<b>不使用毛果杨 v4.1</b>，且仅统计 NGG PAM 位点；脱靶指标在选靶后计算，不参与靶点淘汰。</p>
+
 <div id="cas9Block" class="cas9Block"><b>模板来自毛果杨 v4.1（Potri. 基因），已锁定。</b><br>按课题规则，毛白杨 Cas9 选靶不能直接用毛果杨序列作模板。请改用毛白杨 741 / GM15 的 CDS；如在别处获得了毛白杨同源 CDS，可清空后手动输入，或点击下方“清空并手动输入毛白杨 CDS”。</div>
 <label for="cas9Seq">完整 CDS（ATG 起始、终止密码子结尾、长度 3 的倍数、无内部终止密码子）<textarea id="cas9Seq" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off" placeholder="粘贴毛白杨 741 / GM15 的完整 CDS 序列（可带 FASTA 标题行与换行）"></textarea></label>
 <p id="cas9SeqInfo" class="seqMeta"></p>
@@ -125,10 +126,7 @@
 <div class="titleRow modal"><h2>CDS 提示</h2><button class="icon" data-close data-icon="close" aria-label="关闭"></button></div>
 <div class="content"><p id="cdsNoticeText" class="noticeText"></p><button id="cdsNoticeOk" class="primary big" type="button">知道了</button></div>
 </dialog>
-<dialog id="primerRuleDialog" class="small">
-<div class="titleRow modal"><h2>引物设计项目规则</h2><button class="icon" data-close data-icon="close" aria-label="关闭"></button></div>
-<div class="content"><p class="noticeText">项目规则：毛白杨不得直接用毛果杨 v4.1 作模板；三倍体杂合存在多拷贝，结果需容忍多拷贝；knat2/6b 书写全名；NAC43 不调控 KNAT7；计算候选不等于实验验证。引物命名只作建议，不写用户 Excel；重名先核对序列，设计第 3 套前先确认前面的扩增情况。</p><button id="primerRuleOk" class="primary big" type="button">知道了</button></div>
-</dialog>
+
 <dialog id="addDB" class="small">
 <div class="titleRow modal"><h2>添加本地数据库</h2><button class="icon" data-icon="close" data-close aria-label="关闭"></button></div>
 <div class="content"><p>选择一个 FASTA 文件作为比对目标，支持 .fa、.fna、.faa、.fasta 及其 .gz 压缩文件。每条序列的第一个字段应为唯一 ID。</p>
@@ -174,7 +172,7 @@
 <h3>Cas9 靶点设计</h3>
 <p>在比对结果页顶部点「Cas9 靶点设计」打开设计窗口。粘贴毛白杨完整 CDS，选择 2–4 个靶点（默认 3）与脱靶初筛基因组（毛白杨 741 或 GM15），点击「开始设计」。每个靶点给出：综合评分（0–1，本地启发式，结合 GC、末端碱基等，不等同于 CRISPR-P 在线综合分）；CFD max/sum（Doench 2016 CFD，越高脱靶风险越大）；位点脱靶率（≤3 错配 NGG 位点数 /（on-target NGG 位点数 + ≤3 错配 NGG 位点数），是初筛位点数量占比而非全基因组脱靶概率）；所选基因组中 0 错配完全一致的靶位点覆盖到的同源基因数与基因名（预测可敲掉同源基因）；以及接头引物、通用引物、二轮引物表，可复制或导出 TSV。脱靶初筛仅统计 NGG PAM，非 NGG PAM 已排除；脱靶指标在选靶后计算，不参与靶点淘汰。若标题/查询来自毛果杨 Potri. 序列，或粘贴的裸 CDS 与本地毛果杨转录本 CDS 完全一致，窗口会按课题规则锁定毛果杨模板并提示改换毛白杨 CDS。毛果杨 v4.1 不用于脱靶初筛。</p>
 <h3>如何选择参考库</h3>
-<p>默认毛果杨 v4.1（Nisqually-1，GCA_000002775.4）为模式参考基因组。三倍体毛白杨 clone 741 和 GM15（PTv2）是毛白杨的不同组装，放在单独分组，请按样本和坐标版本选择。741 与毛果杨的基因区间取自各自组装 GFF，GM15 的区间取自同组装 GTF 的转录本跨度。覆盖基因区间只说明位置重叠，不能单独证明功能或同源关系。自建库可通过概览中的按钮在资源管理器中查看。</p>
+<p>目标数据库内置项按物种精简为 5 项：合并项「毛果杨 Populus trichocarpa」与「毛白杨 Populus tomentosa」把对应参考基因组、CDS 与蛋白质库合并选择，按序列类型自动选库——核酸默认检索对应 CDS 库（可在下方「查 CDS 库 / 查基因组」切换为真实基因组库 BLASTN），蛋白质模式自动检索对应蛋白库。下拉中另保留毛白杨 GM15（PTv2）基因组、毛果杨 v4.1 转录本 mRNA、拟南芥 TAIR10 蛋白质三个独立项，自建库单独分组。741 与毛果杨的基因区间取自各自组装 GFF，GM15 的区间取自同组装 GTF 的转录本跨度；覆盖基因区间只说明位置重叠，不能单独证明功能或同源关系。自建库可通过概览中的按钮在资源管理器中查看。</p>
 <h3>理解结果与坐标</h3>
 <p>一行代表一个局部比对片段（HSP）。同一个基因可能因内含子产生多行。E 值越小，随机观察到相似匹配的期望次数越少。得分为 bit score。查询覆盖率按单个片段计算，未合并其他片段。BLASTN/TBLASTN 的目标坐标均按核酸 bp 计；TBLASTN 的查询坐标和逐位比对为氨基酸，目标阅读框以 +/− 显示。</p>
 <p>所有坐标都从 1 开始，含两端。目标起点大于终点表示负链。BLASTX 的查询坐标为核酸坐标。负链 DNA 按命中方向提取，延伸区间自动截到序列边界。</p>
@@ -189,7 +187,7 @@
 <tr><td>v1.3.1</td><td>rxy</td><td>修复 Cas9 毛果杨模板锁绕过、非 NGG PAM 混入脱靶统计、结构域 isoform 错配、CDS 无效字符提示与不完整 CDS 标注、非毛果杨库结构域空态说明，并同步最终版 genes.sqlite。</td></tr>
 <tr><td>v1.4.0</td><td>rxy</td><td>扩展毛果杨 v4.1 CDS / 蛋白质 / mRNA 与拟南芥 TAIR10 蛋白质库（含 11 个转录组 DEG 数据集）；新增登录号批量查询（简写、别名、候选下拉）、本地同源分析、引物设计（参数预设、热力学与特异性筛查、载体克隆方案、引物校验）、DEG 热图（矩阵绘制、聚类、归一化、色板、导出 PNG/TSV）、首次使用用途与限制说明弹窗；CDS 判定顺序调整：先判断是否缺少 ATG 或终止密码子并提示“没有ATG或终止密码子”，通过后再判断序列内部终止密码子（保留原提示“该基因内部含有终止密码子，燕子博士曾被坑过”）。<b>感谢 xyh 的贡献。</b></td></tr>
 <tr><td>v1.4.1</td><td>rxy</td><td>顶部仅保留「使用说明」入口（移除独立「关于」按钮）；首次启动自动弹出「使用说明」弹窗并保留 settings.json 已读标记（introSeen）；「使用说明」弹窗宽度调整为原宽度的 105%（882px，min(882px, 96vw)，自适应不超出窗口可视范围）；弹窗内新增「关于我们」按钮，点击打开独立的「关于我们」弹窗（已依据导师主页与公开资料扩写为团队与依托单位、研究方向、科研项目与代表作、人才培养与软件介绍四小节，支持内部滚动，招生信息置于第一节，保留邮箱与主页链接）。</td></tr>
-<tr><td>v1.4.2</td><td>rxy</td><td>修复引物特异性跨参考序列拼接产物问题；修复热图聚类返回嵌套索引导致的行列错位、自定义矩阵空字段被删除导致的列左移；热图改为零点居中对称色板，画布内置数值色标与缺失值图例，行 / 列标签按文本宽度完整显示不再硬截断，缺失值距离按共同有效维度归一化，归一化对全空行 / 列与含缺失值不再产生 NaN；同源结果按蛋白条目合并多个 HSP，展示合并一致率、覆盖度与 HSP 数，并区分蛋白条目数与不同基因数；载体自动加尾仅采用筛选通过的有效酶对；引物设计项目规则移至窗口右上角徽标、点击查看（正文不再展开显示）；DEG 热图基因输入框补充独立边框与聚焦样式；同源分析支持在表单及结果区自选目标基因组（毛白杨 741 / 毛果杨 v4.1 / 拟南芥 TAIR10 对应蛋白库）并继续分析；补充内置 DEG 热图的数据来源、空值含义与 4,770 个基因标识 / 8,933 行记录未映射缺口的透明说明。</td></tr>
+<tr><td>v1.4.2</td><td>rxy</td><td>修复引物特异性跨参考序列拼接产物问题；修复热图聚类返回嵌套索引导致的行列错位、自定义矩阵空字段被删除导致的列左移；热图改为零点居中对称色板，画布内置数值色标与缺失值图例，行 / 列标签按文本宽度完整显示不再硬截断，缺失值距离按共同有效维度归一化，归一化对全空行 / 列与含缺失值不再产生 NaN；同源结果按蛋白条目合并多个 HSP，展示合并一致率、覆盖度与 HSP 数，并区分蛋白条目数与不同基因数；载体自动加尾仅采用筛选通过的有效酶对；引物设计正文不再展示项目规则（上一轮的正文规则块与规则弹窗均已移除），窗口右上角仅保留不可点击的纯徽标「rxy-cas9-primer 规则」；Cas9 弹窗正文规则介绍段也已移除，右上角原徽标保留；DEG 热图基因输入框补充独立边框与聚焦样式；同源分析支持在表单及结果区自选目标基因组（毛白杨 741 / 毛果杨 v4.1 / 拟南芥 TAIR10 对应蛋白库）并继续分析；补充内置 DEG 热图的数据来源、空值含义与 4,770 个基因标识 / 8,933 行记录未映射缺口的透明说明；目标数据库内置项按物种合并精简为 5 项（毛果杨 Populus trichocarpa、毛白杨 Populus tomentosa 两个合并项与 GM15 基因组、毛果杨 mRNA、拟南芥蛋白独立项），合并项核酸默认查对应 CDS 库、蛋白自动查对应蛋白库，核酸模式下可切换查真实基因组库，比对与提取均传后端真实库 key。</td></tr>
 </tbody></table>
 </div>
 <div id="guideAckBar" hidden><button id="guideAck" class="primary" type="button" style="width:100%;height:44px;font-size:15px">我已了解，开始使用</button></div></dialog>
@@ -273,7 +271,7 @@
 </div>
 </dialog>
 <dialog id="primerDialog" class="wide">
-<div class="titleRow modal"><h2>引物设计</h2><div class="inline"><span class="badge" id="primerRuleBadge" role="button" tabindex="0" title="点击查看项目规则" style="cursor:pointer">项目规则</span><button class="icon" data-close data-icon="close" aria-label="关闭"></button></div></div>
+<div class="titleRow modal"><h2>引物设计</h2><div class="inline"><span class="badge">rxy-cas9-primer 规则</span><button class="icon" data-close data-icon="close" aria-label="关闭"></button></div></div>
 <div class="tabs" id="primerTabs">
 <button id="tabPrimer" data-primer-tab="panelPrimer" aria-pressed="true">引物设计</button>
 <button id="tabVector" data-primer-tab="panelVector" aria-pressed="false">载体与克隆</button>

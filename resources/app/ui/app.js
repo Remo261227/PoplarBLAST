@@ -23,6 +23,8 @@ const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="c
 document.querySelectorAll('[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon)));
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{const d=b.closest('dialog');if(d.id==='cas9Dialog'&&busy)return;d.close()});
 const dbs=[
+ {key:'grp_ptr',group:'ptr',name:'毛果杨 Populus trichocarpa',title:'毛果杨 Populus trichocarpa',kind:'毛果杨 · 参考基因组与编码/蛋白库',acc:'GCA_000002775.4',genomeKey:'ptr',cdsKey:'ptr_cds',pepKey:'ptr_pep',prot:false,metrics:[['组装长度','392.2','Mb'],['染色体','19','条'],['注释基因','34,699','个']],caption:'毛果杨 v4.1 合并检索项：核酸默认检索 CDS 库（ptr_cds，BLASTN），可切换为基因组（ptr）；蛋白质序列检索蛋白库（ptr_pep，BLASTP）。下方染色体图按参考基因组 ptr 展示。'},
+ {key:'grp_tome',group:'tome',name:'毛白杨 Populus tomentosa',title:'毛白杨 Populus tomentosa',kind:'毛白杨 741 · 参考基因组与编码/蛋白库',acc:'GWHBJCQ00000000',genomeKey:'pt741',cdsKey:'cds',pepKey:'pep',prot:false,metrics:[['组装长度','1.507','Gb'],['染色体','57','条'],['注释基因','91,397','个']],caption:'毛白杨 741 合并检索项：核酸默认检索 CDS 库（cds，BLASTN），可切换为基因组（pt741）；蛋白质序列检索蛋白库（pep，BLASTP）。下方染色体图按参考基因组 pt741 展示。'},
  {key:'ptr',name:'毛果杨 v4.1 · 基因组',title:'毛果杨 v4.1 · Nisqually-1',kind:'默认参考基因组 · 毛果杨（模式树种）',acc:'GCA_000002775.4',metrics:[['组装长度','392.2','Mb'],['染色体','19','条'],['注释基因','34,699','个']],caption:'毛果杨 v4.1 默认参考基因组：19 条染色体，另含 27 条未锚定 scaffold；支持 Potri. 登录号本地检索。'},
  {key:'pt741',name:'毛白杨 741 · 基因组',title:'毛白杨 741 · 三倍体',kind:'毛白杨参考基因组',acc:'GWHBJCQ00000000',metrics:[['组装长度','1.507','Gb'],['染色体','57','条'],['注释基因','91,397','个']],caption:'19 个同源组，每组 3 条染色体。比对还包含 16,287 条未锚定序列。'},
  {key:'gm15',name:'毛白杨 GM15 · PTv2 基因组',title:'毛白杨 GM15 · PTv2',kind:'毛白杨参考基因组',acc:'GCA_018804465.1',metrics:[['组装长度','739.8','Mb'],['染色体','38','条'],['注释基因','60,139','个']],caption:'19 个同源组，每组 2 条染色体。比对还包含 2,367 条未锚定序列。'},
@@ -40,13 +42,18 @@ const examples=[
 const CODON={TTT:'F',TTC:'F',TTA:'L',TTG:'L',CTT:'L',CTC:'L',CTA:'L',CTG:'L',ATT:'I',ATC:'I',ATA:'I',ATG:'M',GTT:'V',GTC:'V',GTA:'V',GTG:'V',TCT:'S',TCC:'S',TCA:'S',TCG:'S',CCT:'P',CCC:'P',CCA:'P',CCG:'P',ACT:'T',ACC:'T',ACA:'T',ACG:'T',GCT:'A',GCC:'A',GCA:'A',GCG:'A',TAT:'Y',TAC:'Y',TAA:'*',TAG:'*',CAT:'H',CAC:'H',CAA:'Q',CAG:'Q',AAT:'N',AAC:'N',AAA:'K',AAG:'K',GAT:'D',GAC:'D',GAA:'E',GAG:'E',TGT:'C',TGC:'C',TGA:'*',TGG:'W',CGT:'R',CGC:'R',CGA:'R',CGG:'R',AGT:'S',AGC:'S',AGA:'R',AGG:'R',GGT:'G',GGC:'G',GGA:'G',GGG:'G'};
 const STOP=new Set(['TAA','TAG','TGA']);
 const POTRI_RE=/^Potri\.(?:\d{3}G\d{6}|T\d{6})(?:\.\d+)?$/i;
-let blastVersion='', protein=false, db=dbs[0],busy='',initialized=false,active=null,previous=null,lastRun=null,rows=[],filtered=[],page=0,index=0,timer,startTime,toastTime,extracting,currentTab='nuc';
+let blastVersion='', protein=false, db=dbs[0],nucTarget='cds',busy='',initialized=false,active=null,previous=null,lastRun=null,rows=[],filtered=[],page=0,index=0,timer,startTime,toastTime,extracting,currentTab='nuc';
 let lookupReq=0,geneReq=0,geneView=null,domainReq=0,cas9CheckReq=0,cas9CheckedSeq='',cas9Source='custom',cas9LastResult=null,fromPotriInput='',fromIncompleteInput='';
 let suggestReq=0,suggestTimer=null,lookupManyReq=0,lastLookupMany=[],templateReq=0,vectorReq=0,schemeReq=0,primerCheckReq=0,datasetReq=0,topReq=0,heatReq=0,homologReq=0,specReq=0;
 let primerLong=false,homologLong=false,specLong=false,vectorCache={},primerVectors=[],primerPairsResult=null,lastPrimerTemplate=null,loadedDatasets=[],lastLookupFound=[],introAckReq=0;
 let heatState={source:'deg',rowLabels:[],colLabels:[],matrix:[],missing:[],notes:[],truncated:false};
 const pageSize=60;
-const program=()=> db.prot ? (protein?'blastp':'blastx') : (protein?'tblastn':'blastn');
+const effDb=()=>{
+ if(!db||!db.group)return db;
+ const k=protein?db.pepKey:(nucTarget==='genome'?db.genomeKey:db.cdsKey);
+ return dbs.find(d=>d.key===k)||dbs.find(d=>d.key===db.cdsKey);
+};
+const program=()=>{const r=effDb();return r.prot ? (protein?'blastp':'blastx') : (protein?'tblastn':'blastn')};
 function message(s=''){
  const el=$('detail').open?$('extractError'):$('error');
  el.textContent=s;el.hidden=!s;
@@ -103,11 +110,9 @@ function safeName(s){return String(s||'file').replace(/[^a-zA-Z0-9_.\-\u4e00-\u9
 function refreshDBs(){
  const select=$('db');select.replaceChildren();
  const groups=[
-  ['毛果杨 · 参考基因组',dbs.filter(d=>d.key==='ptr')],
-  ['毛果杨 · 编码与蛋白库',dbs.filter(d=>['ptr_cds','ptr_pep','ptr_rna'].includes(d.key))],
-  ['毛白杨 · 参考基因组',dbs.filter(d=>d.key==='pt741'||d.key==='gm15')],
-  ['毛白杨 741 · 编码与蛋白库',dbs.filter(d=>d.key==='cds'||d.key==='pep')],
-  ['拟南芥',dbs.filter(d=>d.key==='ath_pep')],
+  ['毛果杨',[dbs.find(d=>d.key==='grp_ptr'),dbs.find(d=>d.key==='ptr_rna')].filter(Boolean)],
+  ['毛白杨',[dbs.find(d=>d.key==='grp_tome'),dbs.find(d=>d.key==='gm15')].filter(Boolean)],
+  ['其他参考库',dbs.filter(d=>d.key==='ath_pep')],
   ['自建库',dbs.filter(d=>d.custom)]
  ];
  for(const [label,list] of groups){
@@ -117,16 +122,24 @@ function refreshDBs(){
   select.append(og);
  }
  select.value=db.key;
- $('dbstat').textContent=dbs.length+' 个本地库 · 毛果杨默认';
+ $('dbstat').textContent=dbs.filter(d=>!d.group).length+' 个本地库 · 毛果杨默认';
+}
+function refreshGroupRoute(){
+ const bar=$('groupRouteBar');if(!bar)return;
+ bar.hidden=!db?.group||protein;
+ $('groupRouteCds').classList.toggle('on',nucTarget!=='genome');
+ $('groupRouteGenome').classList.toggle('on',nucTarget==='genome');
+ $('groupRouteCds').setAttribute('aria-pressed',String(nucTarget!=='genome'));
+ $('groupRouteGenome').setAttribute('aria-pressed',String(nucTarget==='genome'));
 }
 function intro(){
- const key=db.key, data=chromosomes[key],el=$('home');
+ const key=db.key, chartKey=db.group?db.genomeKey:key, data=chromosomes[chartKey],el=$('home');
  const lines=Array.from({length:19},(_,i)=>'<path d="M'+(14+i*10)+' 192 Q'+(165+i*5)+' '+(142-i*5)+' '+(202+i*14)+' -24"/>').join('');
  const art='<svg viewBox="0 0 360 160" preserveAspectRatio="xMaxYMid slice"><g stroke="#98cfaa" opacity=".45" fill="none" stroke-width=".95">'+lines+'<path stroke-width="2.7" d="M-4 168Q174 154 356 -8"/>'+Array.from({length:13},(_,i)=>'<path d="M'+(i*23+25)+' '+(165-i*5-i*i*.55)+'Q'+(i*23+93)+' '+(156-i*3-i*i*.65)+' 385 '+(201-i*10)+'"/>').join('')+'</g></svg>';
  let html='<div class="hero">'+art+'<div class="eyebrow">'+esc(db.kind||'自建'+(db.prot?'蛋白质':'核酸')+'库')+'</div><h1>'+esc(db.title||db.name)+'</h1><p>'+esc(db.acc||db.file)+'</p></div><div class="overview">';
  if(db.metrics) html+='<div class="metrics">'+db.metrics.map(([label,v,unit])=>'<div><p>'+label+'</p><strong>'+v+'</strong><small>'+unit+'</small></div>').join('')+'</div>';
  if(data){
-   const colors=['#18735e','#6eb39c','#c1d978'], names=key==='pt741'?['.1','.2','.3']:key==='gm15'?['A','D']:[];
+   const colors=['#18735e','#6eb39c','#c1d978'], names=chartKey==='pt741'?['.1','.2','.3']:chartKey==='gm15'?['A','D']:[];
    html+='<div class="chart"><div class="titleRow"><h3>染色体长度</h3>'+(names.length?'<div class="legend">'+names.map((s,i)=>'<span><i style="background:'+colors[i]+'"></i>'+s+'</span>').join('')+'</div>':'')+'</div><div class="plot">';
    for(let i=0;i<=5;i++)html+='<div class="grid" style="bottom:'+i*20+'%"><span>'+i*10+(i===5?' Mb':'')+'</span></div>';
    for(let i=1;i<=19;i++){
@@ -139,8 +152,8 @@ function intro(){
  }else if(db.acc){
    html+='<div><h3>坐标与注释</h3><p style="margin-top:10px">本库来自 clone 741 的配套注释。命中位置以'+(db.prot?'氨基酸（aa）':'编码序列碱基（bp）')+'计。点击结果行，可查看原始基因和转录本 ID，也可以保存完整目标序列。</p><p style="margin-top:10px">若要获取染色体上的位置或两侧 DNA，请将目标数据库切换到对应的基因组。</p></div>';
  }else html+='<div><h3>本地 FASTA 索引</h3><p style="margin:10px 0">'+esc(db.stat)+'</p><button class="secondary" id="showDB">在资源管理器中显示</button></div>';
- const tip=key==='ptr'
-  ? '默认参考基因组：毛果杨 v4.1 已置顶并支持 Potri. 基因/转录本详情、结构域与 CDS 自动翻译 TBLASTN；全部毛白杨库在下方单独分组。'
+ const tip=db.group
+  ? '按序列类型自动选库：核酸默认查 CDS 库（下方可切换查基因组），蛋白序列查蛋白库；下方染色体图取自参考基因组 '+chartKey+'。'
   : (db.acc?'可先点击「载入示例」，再按「开始比对」查看示例命中。':'请粘贴或导入要查询的序列。');
  html+='<div class="hint">'+icon('info')+'<div><h3>'+program().toUpperCase()+' · '+(protein?'蛋白质':'核酸')+'查询</h3><p>'+$('method').textContent+'。'+tip+'</p></div></div></div>';
  el.innerHTML=html;
@@ -160,8 +173,11 @@ function mode(p){
  $('protein').setAttribute('aria-pressed',String(p));
  $('query').placeholder=p?'粘贴氨基酸单字母序列或 FASTA\n可一次查询多条蛋白质序列':'粘贴 DNA、RNA 或 FASTA\n或只输入毛果杨登录号 Potri.001G473200';
  $('tool').textContent=program().toUpperCase();
- $('method').textContent=({blastn:'在目标核酸序列中搜索正、负链匹配',tblastn:'将目标核酸按六个阅读框翻译后比对',blastp:'直接搜索与查询相似的蛋白质',blastx:'将查询核酸按六个阅读框翻译后搜索蛋白库'})[program()];
+ $('method').textContent=db.group
+  ? (protein?'输入蛋白序列，自动检索 '+db.pepKey+' 蛋白库':(nucTarget==='genome'?'输入核酸序列，当前检索 '+db.genomeKey+' 基因组（可切换回 CDS 库）':'输入核酸序列，默认检索 '+db.cdsKey+' CDS 库'))
+  : ({blastn:'在目标核酸序列中搜索正、负链匹配',tblastn:'将目标核酸按六个阅读框翻译后比对',blastp:'直接搜索与查询相似的蛋白质',blastx:'将查询核酸按六个阅读框翻译后搜索蛋白库'})[program()];
  $('taskWrap').hidden=program()!=='blastn';
+ refreshGroupRoute();
  inspect();intro();
 }
 function parse(text){
@@ -258,7 +274,8 @@ function run(){
      $('params').open=true;throw Error('请检查参数。E 值须大于 0 且不超过 1e6，目标数为 1–500，片段数为 1–100。');
    }
    message();
-   const isPair=!protein&&!db.prot&&opts.tool==='blastn';
+   const targetDb=effDb();
+   const isPair=!db.group&&!protein&&!targetDb.prot&&opts.tool==='blastn';
    let cdsInfo=[],translations=[],invalidCds=[],aaQueries=[],messages=[];
    if(isPair){
      cdsInfo=queries.map((q,i)=>{
@@ -272,13 +289,13 @@ function run(){
      }
      if(messages.length)showCdsNotice(messages);
    }
-   active={queries,db,input:rawText,...opts,pair:isPair,cdsInfo,translations,invalidCds,aaQueries};
+   active={queries,db:targetDb,selKey:db.key,selName:db.name,input:rawText,...opts,pair:isPair,cdsInfo,translations,invalidCds,aaQueries};
    setBusy('results');
    if(isPair){
      $('busyTitle').textContent=aaQueries.length?'正在运行 BLASTN + TBLASTN':'正在运行 BLASTN';
-     send('searchPair',{key:db.key,task:opts.task,evalue:opts.evalue,targets:opts.targets,hsps:opts.hsps,filter:opts.filter,sequences:queries.map(q=>q.seq),aaQueries});
+     send('searchPair',{key:targetDb.key,task:opts.task,evalue:opts.evalue,targets:opts.targets,hsps:opts.hsps,filter:opts.filter,sequences:queries.map(q=>q.seq),aaQueries});
    }else{
-     send('search',{key:db.key,tool:opts.tool,task:opts.task,evalue:opts.evalue,targets:opts.targets,hsps:opts.hsps,filter:opts.filter,sequences:queries.map(q=>q.seq)});
+     send('search',{key:targetDb.key,tool:opts.tool,task:opts.task,evalue:opts.evalue,targets:opts.targets,hsps:opts.hsps,filter:opts.filter,sequences:queries.map(q=>q.seq)});
    }
  }catch(err){
    message(err.message);
@@ -303,7 +320,7 @@ function renderLookupFail(data){
 function setBusy(kind){
  if(busy===kind)return;
  busy=kind;clearInterval(timer);
- for(const id of ['dna','protein','db','demo','file','add','test','query','task','ev','targets','hsps','filter','run','clear','cas9Open'])$(id).disabled=!!kind;
+ for(const id of ['dna','protein','db','groupRouteCds','groupRouteGenome','demo','file','add','test','query','task','ev','targets','hsps','filter','run','clear','cas9Open'])$(id).disabled=!!kind;
  $('clear').disabled=!!kind||!$('query').value;
  $('run').hidden=!!kind;$('stop').hidden=!kind;$('stop').disabled=false;
  for(const id of ['getseq','whole','backHit','nextHit','closeDetail'])$(id).disabled=!!kind;
@@ -511,7 +528,7 @@ function fill(text){
 }
 function selectDB(key){
  const found=dbs.find(d=>d.key===key);if(!found)return;
- db=found;refreshDBs();mode(protein);
+ db=found;nucTarget='cds';refreshDBs();mode(protein);
 }
 /* ---------- Populus trichocarpa gene detail ---------- */
 function renderGene(data){
@@ -553,7 +570,7 @@ function blastFromGene(){
  if(!geneView?.transcript?.cds)return;
  const t=geneView.transcript,complete=!!t.complete;
  const text='>'+t.id+' '+geneView.gene+(complete?' 完整CDS':' 不完整CDS')+'\n'+t.cds;
- db=dbs.find(d=>d.key==='ptr');protein=false;refreshDBs();mode(false);
+ db=dbs.find(d=>d.key==='grp_ptr');nucTarget='cds';protein=false;refreshDBs();mode(false);
  fill(text);fromPotriInput=$('query').value;fromIncompleteInput=complete?'':fromPotriInput;
  view('home');intro();
  $('query').focus();$('query').scrollTop=0;
@@ -1500,6 +1517,8 @@ function renderGeneExtra(g){
 /* ---------- events ---------- */
 $('dna').onclick=()=>{if(protein)mode(false)};$('protein').onclick=()=>{if(!protein)mode(true)};
 $('db').onchange=()=>selectDB($('db').value);
+$('groupRouteCds').onclick=()=>{if(busy||nucTarget==='cds')return;nucTarget='cds';refreshGroupRoute();mode(protein)};
+$('groupRouteGenome').onclick=()=>{if(busy||nucTarget==='genome')return;nucTarget='genome';refreshGroupRoute();mode(protein)};
 $('clear').onclick=()=>{fromPotriInput='';fromIncompleteInput='';fill('');$('query').focus()};
 $('demo').onclick=()=>{fromPotriInput='';fromIncompleteInput='';fill(examples[+protein])};
 $('file').onclick=()=>send('file');
@@ -1538,10 +1557,7 @@ $('cas9Clear').onclick=unlockCas9;
 $('cas9Stop').onclick=()=>{send('cancel');$('cas9Stop').disabled=true};
 $('cas9Dialog').oncancel=e=>{if(busy)e.preventDefault()};
 $('cdsNoticeOk').onclick=()=>$('cdsNotice').close();
-const openPrimerRule=e=>{if(e){e.preventDefault();e.stopPropagation()}if(!$('primerRuleDialog').open)$('primerRuleDialog').showModal()};
-$('primerRuleBadge').onclick=openPrimerRule;
-$('primerRuleBadge').onkeydown=e=>{if(e.key==='Enter'||e.key===' ')openPrimerRule(e)};
-$('primerRuleOk').onclick=()=>$('primerRuleDialog').close();
+
 /* ---------- v1.4 按钮绑定 ---------- */
 $('btnLook').onclick=openGeneLook;
 $('btnHomolog').onclick=()=>openHomolog('');
@@ -1600,7 +1616,7 @@ window.poplar.listen(data=>{
     $('appBuild').textContent='v'+data.appVersion+' · Windows x64';
     $('engineBuild').textContent=$('engineAbout').textContent='NCBI BLAST+ '+blastVersion.replace(/\+$/,'');
     dbs.push(...data.databases.map(d=>({...d,custom:true})));
-    db=dbs.find(d=>d.key==='ptr')||dbs[0];
+    db=dbs.find(d=>d.key==='grp_ptr')||dbs[0];nucTarget='cds';
     initialized=true;refreshDBs();mode(false);$('run').disabled=false;
     if(data.introSeen!==true&&!document.querySelector('dialog[open]'))openGuide(true);
     break;

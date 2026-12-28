@@ -41,6 +41,7 @@ main{display:grid;grid-template-columns:clamp(330px,32%,406px) minmax(0,1fr);gap
 .tabs svg{width:18px;height:18px}
 .block{margin-top:19px}
 #method{margin-top:7px;font-size:12.5px}
+#groupRouteBar{margin:2px 0 0;font-size:12px;color:var(--muted)}#groupRouteBar .link{font-size:12px;padding:2px 4px;color:var(--sub)}#groupRouteBar .link.on{color:var(--green);font-weight:700;text-decoration:underline;text-underline-offset:3px}#groupRouteBar .groupRouteSep{color:var(--muted)}
 .form .query{display:flex;flex:1 0 auto;flex-direction:column;min-height:190px}
 .inline{gap:10px}
 .link{color:var(--green);font-size:13px;padding:4px 3px}
@@ -279,7 +280,7 @@ button.mini:hover{background:#e4f3ea;color:#0b4c3c}
 .casActions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
 .casFoot{font-size:11.5px;color:var(--sub);line-height:1.65;margin-top:10px}
 .noticeText{white-space:pre-wrap;font-size:15px!important;color:#17342e!important;line-height:1.75!important;margin:8px 0 18px!important;font-weight:500}
-#cdsNotice .content,#primerRuleDialog .content{padding-top:16px}
+#cdsNotice .content{padding-top:16px}
 #cas9Block[hidden],#cas9Clear[hidden],#cas9Run[hidden]{display:none!important}
 @media(max-width:1090px){
  .geneWrap{padding:16px 16px 24px}.geneMetrics>div{padding:0 12px}.geneMetrics strong{font-size:17px}
