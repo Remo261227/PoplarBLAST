@@ -4,7 +4,7 @@
 
 - 运行平台：Windows 10 / 11 x64
 - 技术栈：Electron 45.8.2、NCBI BLAST+ 2.17.0、primer3_core 2.6.1 / oligotm、Node.js（Electron 内置）
-- 当前版本：v1.4.2.1（Windows x64 完整运行包见 [Releases](https://github.com/Remo261227/PoplarBLAST/releases) 页面）
+- 当前版本：v1.4.2.1（仅更新源码，未发布运行包；历史 Windows 运行包见 [Releases](https://github.com/Remo261227/PoplarBLAST/releases) 页面）
 
 > 本仓库只放源码、工具脚本和文档。数据库（约数百 MB 至 GB 级）、BLAST+ 引擎与打包好的 exe 不进 Git，请到 Releases 页面下载完整的 Windows 发布包。
 
@@ -37,7 +37,7 @@
 
 ## 下载与运行
 
-1. 在 **Releases** 页面下载最新 Windows 完整运行包：[PoplarBLAST-v1.4.2.1-Windows-x64.zip](https://github.com/Remo261227/PoplarBLAST/releases/download/v1.4.2.1-win-x64/PoplarBLAST-v1.4.2.1-Windows-x64.zip)。历史版本（如 v1.3.1、v1.1.0）可在 [Releases 列表](https://github.com/Remo261227/PoplarBLAST/releases) 中查看。
+1. 当前版本 v1.4.2.1 仅更新源码、暂不发布运行包；需要 Windows 完整运行包可在 [Releases 页面](https://github.com/Remo261227/PoplarBLAST/releases) 下载已发布的历史版本（如 v1.3.1、v1.1.0）。
 2. 用 Windows 自带的「全部解压缩」解压到本机磁盘（例如 `D:\PoplarBLAST`），保留全部子文件夹；压缩包和解压文件合计建议预留 3 GB 空间。
 3. 双击绿色叶子图标的 `PoplarBLAST.exe`。运行时无需安装 Python、Node.js，也无需另外下载基因组。
 4. 首次使用建议点右上角「自检」。详细使用说明见随包的 `01-ReadMe.txt` 或应用内 F1「使用说明」。
@@ -107,13 +107,14 @@ PoplarBLAST/
 
 | 版本 | 日期 | 作者 | 主要更新 | 发布包 |
 |---|---|---|---|---|
-| v1.4.2.1 | 2026-12-28 | rxy | 修复引物跨序列拼接与热图聚类、空值对齐问题；优化同源片段合并并支持自选目标蛋白库；数据库下拉按物种合并为 5 项并按序列类型自动选库；精简引物与 Cas9 弹窗规则提示及界面样式。 | [v1.4.2.1-win-x64](https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.4.2.1-win-x64) |
+| v1.4.2.1 | 2026-12-28 | rxy | 修复引物跨序列拼接与热图聚类、空值对齐问题；优化同源片段合并并支持自选目标蛋白库；数据库下拉按物种合并为 5 项并按序列类型自动选库；精简引物与 Cas9 弹窗规则提示及界面样式。 | 源码在 main 分支 |
 | v1.4.1 | 2026-12-28 | rxy | 统一顶部「使用说明」入口与首启弹窗；调整使用说明弹窗宽度与滚动布局；补充并更新「关于我们」团队介绍与联系方式。 | 源码在 main 分支 |
 | v1.4.0 | 2026-12-28 | rxy | 扩展毛果杨、拟南芥、启动子与载体等本地数据；新增登录号查询、同源分析、引物设计、DEG 热图与首次启动说明；优化 CDS 判定提示并补充团队与联系方式说明。**感谢 xyh 的贡献** | 源码在 main 分支 |
 | v1.3.1 | 2026-12-28 | rxy | 修复 Cas9 模板锁定与 PAM 脱靶过滤问题；改进结构域匹配与 CDS 提示；同步数据库。 | [v1.3.1-win-x64](https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.3.1-win-x64) |
 | v1.3.0 | 2026-12-26 | rxy | 毛果杨置顶为默认库；新增 Potri. 基因详情、结构域注释、CDS 自动翻译双结果与 Cas9 靶点设计。 | 源码在 main 分支 |
 | v1.2.0 | 2026-12-26 | rxy | 新增毛果杨 v4.1 基因组内置库、染色体图与自检项。 | 源码在 main 分支 |
 | v1.1.0 | 2026-12-26 | 豪豪子 | 首个 Windows x64 公开版：四个毛白杨内置库与 BLAST 比对、FASTA 提取、TSV 导出、自建库与自检。 | [v1.1.0-win-x64](https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.1.0-win-x64) |
+
 ## 关于我们
 
 ### 一、团队与依托单位

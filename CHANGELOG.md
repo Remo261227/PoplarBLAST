@@ -16,7 +16,7 @@
 - **界面与弹窗精简**：精简引物设计与 Cas9 弹窗的规则说明与界面标注，优化热图配色、标签与输入框样式，并补充热图数据来源与缺失值说明。
 
 ### 发布说明
-- 正式发布 Windows x64 完整运行包（见下方链接与 Releases 页面），本机自检全部通过。
+- 本版本仅更新源码（main 分支），未发布 Windows 运行包；本机自检全部通过。
 
 ## [v1.4.1] - 2026-12-28
 
@@ -85,7 +85,7 @@
 - 支持 BLASTN / TBLASTN / BLASTX / BLASTP 比对、命中详情、FASTA 提取、TSV 导出、自建库与一键自检。
 - 附带 Visual C++ x64 运行库安装程序。
 
-[v1.4.2.1]: https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.4.2.1-win-x64
+[v1.4.2.1]: https://github.com/Remo261227/PoplarBLAST/commits/main
 [v1.4.1]: https://github.com/Remo261227/PoplarBLAST/commits/main
 [v1.4.0]: https://github.com/Remo261227/PoplarBLAST/commits/main
 [v1.3.1]: https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.3.1-win-x64
