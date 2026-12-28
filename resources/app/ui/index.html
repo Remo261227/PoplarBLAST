@@ -183,7 +183,7 @@
 <tr><td>v1.3.0</td><td>rxy</td><td>毛果杨置顶分组、Potri 本地基因详情页、完整 CDS 自动翻译与 BLASTN/TBLASTN 双结果、离线结构域注释、Cas9 靶点设计与页面自检完善。</td></tr>
 <tr><td>v1.3.1</td><td>rxy</td><td>修复 Cas9 毛果杨模板锁绕过、非 NGG PAM 混入脱靶统计、结构域 isoform 错配、CDS 无效字符提示与不完整 CDS 标注、非毛果杨库结构域空态说明，并同步最终版 genes.sqlite。</td></tr>
 <tr><td>v1.4.0</td><td>rxy</td><td>扩展毛果杨 v4.1 CDS / 蛋白质 / mRNA 与拟南芥 TAIR10 蛋白质库（含 11 个转录组 DEG 数据集）；新增登录号批量查询（简写、别名、候选下拉）、本地同源分析、引物设计（参数预设、热力学与特异性筛查、载体克隆方案、引物校验）、DEG 热图（矩阵绘制、聚类、归一化、色板、导出 PNG/TSV）、首次使用用途与限制说明弹窗；CDS 判定顺序调整：先判断是否缺少 ATG 或终止密码子并提示“没有ATG或终止密码子”，通过后再判断序列内部终止密码子（保留原提示“该基因内部含有终止密码子，燕子博士曾被坑过”）。<b>感谢 xyh 的贡献。</b></td></tr>
-<tr><td>v1.4.1</td><td>rxy</td><td>顶部仅保留「使用说明」入口（移除独立「关于」按钮）；首次启动自动弹出「使用说明」弹窗并保留 settings.json 已读标记（introSeen）；「使用说明」弹窗宽度调整为原宽度的 105%（882px，min(882px, 96vw)，自适应不超出窗口可视范围）；弹窗内新增「关于我们」按钮，点击打开独立的「关于我们」弹窗（已依据导师主页与公开资料扩写为团队与依托单位、研究方向、科研项目与代表作、人才培养与软件介绍四小节，支持内部滚动，保留邮箱、主页链接与博士研究生招生说明）。</td></tr>
+<tr><td>v1.4.1</td><td>rxy</td><td>顶部仅保留「使用说明」入口（移除独立「关于」按钮）；首次启动自动弹出「使用说明」弹窗并保留 settings.json 已读标记（introSeen）；「使用说明」弹窗宽度调整为原宽度的 105%（882px，min(882px, 96vw)，自适应不超出窗口可视范围）；弹窗内新增「关于我们」按钮，点击打开独立的「关于我们」弹窗（已依据导师主页与公开资料扩写为团队与依托单位、研究方向、科研项目与代表作、人才培养与软件介绍四小节，支持内部滚动，招生信息置于第一节，保留邮箱与主页链接）。</td></tr>
 </tbody></table>
 </div>
 <div id="guideAckBar" hidden><button id="guideAck" class="primary" type="button" style="width:100%;height:44px;font-size:15px">我已了解，开始使用</button></div></dialog>
@@ -193,6 +193,7 @@
 <div class="aboutSec">
 <h3>一、团队与依托单位</h3>
 <p>本软件依托西南科技大学生命科学与农林学院“树木生物学团队”开发维护。学院位于四川省绵阳市，生物学学科于 2018 年获批一级学科博士点，形成了本—硕—博衔接的人才培养体系。</p>
+<p><strong>我们正在招收博士研究生</strong></p>
 <p>团队负责人为谭文荣教授（硕士生导师），2019 年毕业于四川大学并获生物化学与分子生物学博士学位，2019 年 7 月起在西南科技大学工作，兼任四川省植物学会理事。</p>
 <p>邮箱：wenrongtan@swust.edu.cn<br>通讯地址：四川省绵阳市涪城区青龙大道 59 号</p>
 <p>谭文荣教授个人主页：<span style="user-select:all;word-break:break-all;color:#10664f">https://gmis.swust.edu.cn/TutorIntroduction/TutorInfo.aspx?zjbh=1020190025</span></p>
@@ -208,7 +209,7 @@
 <div class="aboutSec">
 <h3>三、科研项目与代表性成果</h3>
 <p><strong>主持科研项目</strong>：国家自然科学基金青年科学基金项目（32000217，油菜素内酯信号通过 BIN2-BES1 调控模型协调植物生长和热胁迫抗性平衡的分子机制）、四川省自然科学基金青年项目（2023NSFSC1273，转录因子 FHA1 整合 SA 和 JA 信号调控杨树类黄酮合成及抗病性的分子机制）、西南科技大学博士基金项目（BIN2 调控植物热胁迫响应及杨树抗逆性功能研究）等；主研或参研国家重点研发计划、国家自然科学基金面上项目等 4 项。</p>
-<p><strong>我们正在招收博士研究生</strong>。团队与合作研究曾发表多篇 PNAS、Plant Cell、New Phytologist 等期刊论文；谭文荣教授在 Developmental Cell、EMBO Journal、New Phytologist、PLOS Genetics、The Plant Cell 等期刊以第一作者（含并列）或通讯作者发表多篇论文，部分代表性成果如下：</p>
+<p>团队与合作研究曾发表多篇 PNAS、Plant Cell、New Phytologist 等期刊论文；谭文荣教授在 Developmental Cell、EMBO Journal、New Phytologist、PLOS Genetics、The Plant Cell 等期刊以第一作者（含并列）或通讯作者发表多篇论文，部分代表性成果如下：</p>
 <ul>
 <li><strong>The Plant Cell（2025）</strong>：揭示毛白杨 PtoBIN2.1 通过磷酸化转录因子 KAN1 整合油菜素内酯与生长素信号，调控形成层活性与韧皮部—木质部模式形成及树木次生生长（谭文荣为共同第一作者兼共同通讯作者，DOI: 10.1093/plcell/koaf222）。</li>
 <li><strong>Developmental Cell（2021）</strong>：阐明 BIN2-GLK1 信号模块整合油菜素内酯与光信号、抑制黑暗条件下叶绿体发育的分子机制（共同第一作者）。</li>

@@ -120,6 +120,8 @@ PoplarBLAST/
 
 本软件依托西南科技大学生命科学与农林学院“树木生物学团队”开发维护。学院位于四川省绵阳市，生物学学科于 2018 年获批一级学科博士点，形成了本—硕—博衔接的人才培养体系。团队负责人为谭文荣教授（硕士生导师），2019 年毕业于四川大学并获生物化学与分子生物学博士学位，2019 年 7 月起在西南科技大学工作，兼任四川省植物学会理事。
 
+**我们正在招收博士研究生**
+
 - 邮箱：wenrongtan@swust.edu.cn
 - 通讯地址：四川省绵阳市涪城区青龙大道 59 号
 - 谭文荣教授个人主页：<https://gmis.swust.edu.cn/TutorIntroduction/TutorInfo.aspx?zjbh=1020190025>
@@ -134,7 +136,7 @@ PoplarBLAST/
 
 **主持科研项目**：国家自然科学基金青年科学基金项目（32000217，油菜素内酯信号通过 BIN2-BES1 调控模型协调植物生长和热胁迫抗性平衡的分子机制）、四川省自然科学基金青年项目（2023NSFSC1273，转录因子 FHA1 整合 SA 和 JA 信号调控杨树类黄酮合成及抗病性的分子机制）、西南科技大学博士基金项目（BIN2 调控植物热胁迫响应及杨树抗逆性功能研究）等；主研或参研国家重点研发计划、国家自然科学基金面上项目等 4 项。
 
-**我们正在招收博士研究生**。团队与合作研究曾发表多篇 PNAS、Plant Cell、New Phytologist 等期刊论文；谭文荣教授在 Developmental Cell、EMBO Journal、New Phytologist、PLOS Genetics、The Plant Cell 等期刊以第一作者（含并列）或通讯作者发表多篇论文，部分代表性成果如下：
+团队与合作研究曾发表多篇 PNAS、Plant Cell、New Phytologist 等期刊论文；谭文荣教授在 Developmental Cell、EMBO Journal、New Phytologist、PLOS Genetics、The Plant Cell 等期刊以第一作者（含并列）或通讯作者发表多篇论文，部分代表性成果如下：
 
 1. **The Plant Cell（2025）**：揭示毛白杨 PtoBIN2.1 通过磷酸化转录因子 KAN1 整合油菜素内酯与生长素信号，调控形成层活性与韧皮部—木质部模式形成及树木次生生长（谭文荣为共同第一作者兼共同通讯作者，DOI: 10.1093/plcell/koaf222）。
 2. **Developmental Cell（2021）**：阐明 BIN2-GLK1 信号模块整合油菜素内酯与光信号、抑制黑暗条件下叶绿体发育的分子机制（共同第一作者）。
