@@ -31,7 +31,7 @@
 
 ## 下载与运行
 
-1. 在本仓库的 **Releases** 页面下载完整的 Windows 包（当前已发布 v1.1.0 的 `PoplarBLAST-v1.1.0-Windows-x64.zip` 与 v1.3.1 的 `PoplarBLAST-v1.3.1-Windows-x64.zip`；v1.2.0 与 v1.3.0 的运行包尚未上传 Releases）。
+1. 在本仓库的 **Releases** 页面下载完整的 Windows 包（当前已发布 v1.1.0 的 `PoplarBLAST-v1.1.0-Windows-x64.zip`；v1.2.0、v1.3.0 与 v1.3.1 的运行包尚未上传 Releases）。
 2. 用 Windows 自带的「全部解压缩」解压到本机磁盘（例如 `D:\PoplarBLAST`），保留全部子文件夹；压缩包和解压文件合计建议预留 3 GB 空间。
 3. 双击绿色叶子图标的 `PoplarBLAST.exe`。运行时无需安装 Python、Node.js，也无需另外下载基因组。
 4. 首次使用建议点右上角「自检」。详细使用说明见随包的 `01-ReadMe.txt` 或应用内 F1「使用说明」。
@@ -94,7 +94,7 @@ PoplarBLAST/
 
 | 版本 | 日期 | 主要更新 | 发布包 |
 |---|---|---|---|
-| v1.3.1 | 2026-12-28 | 修复 Cas9 毛果杨模板锁绕过、非 NGG PAM 混入脱靶统计、结果行结构域 isoform 错配、非毛果杨库结构域空态提示、CDS 无效字符提示与不完整 CDS 标注；同步最终数据库 | [v1.3.1-win-x64](https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.3.1-win-x64) |
+| v1.3.1 | 2026-12-28 | 修复 Cas9 毛果杨模板锁绕过、非 NGG PAM 混入脱靶统计、结果行结构域 isoform 错配、非毛果杨库结构域空态提示、CDS 无效字符提示与不完整 CDS 标注；同步最终数据库 | 源码在 `main`，Windows 包尚未上传 Releases |
 | v1.3.0 | 2026-12-26 | 毛果杨置顶为默认库；Potri. 本地基因详情、结构域注释、完整 CDS 自动翻译（BLASTN + TBLASTN 双结果）；Cas9 靶点设计（评分、脱靶率、同源基因预测、引物表） | 源码在 `main`，Windows 包尚未上传 Releases |
 | v1.2.0 | 2026-12-26 | 新增第五个内置库：毛果杨 v4.1 基因组（GCA_000002775.4，19 条染色体 + 27 scaffold，34,699 个基因），下拉、染色体图、自检同步更新 | Windows 包尚未上传 Releases |
 | v1.1.0 | 2026-12-26 | 首个 Windows x64 公开版：毛白杨 741 / GM15 基因组、741 CDS / 蛋白质四个内置库，BLASTN/TBLASTN/BLASTX/BLASTP、命中详情、FASTA 提取、TSV 导出、自建库、自检 | [v1.1.0-win-x64](https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.1.0-win-x64) |

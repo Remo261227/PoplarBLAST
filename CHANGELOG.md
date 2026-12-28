@@ -76,7 +76,7 @@
 - `Support/VC_redist.x64.exe`（Microsoft Visual C++ v14 x64 运行库）。
 
 [Unreleased]: https://github.com/Remo261227/PoplarBLAST/commits/main
-[v1.3.1]: https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.3.1-win-x64
+[v1.3.1]: https://github.com/Remo261227/PoplarBLAST/commits/main
 [v1.3.0]: https://github.com/Remo261227/PoplarBLAST/commits/main
 [v1.2.0]: https://github.com/Remo261227/PoplarBLAST/commits/main
 [v1.1.0]: https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.1.0-win-x64
