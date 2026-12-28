@@ -110,3 +110,8 @@ Cas9 规则：内置 Cas9 选靶规则 v2.0（Doench 2016 CFD 表，本地启发
 致谢：感谢 xyh 的贡献（v1.9.4 功能思路参考）。
 Electron 许可见 LICENSE、LICENSES.chromium.html，BLAST 许可见 resources\engine\LICENSE。
 本软件面向 Windows 10 / 11 x64 使用。所集成的 Electron、NCBI BLAST+ 及基因组/注释数据分别遵循各自的许可协议，再分发前请核对各自的授权条件。
+
+关于我们
+西南科技大学生命科学与农林学院位于四川省绵阳市，开展生命科学、农林科学相关的人才培养与科学研究。本软件由学院师生在科研工作中开发与维护，面向杨树分子生物学研究提供本地离线的序列比对、登录号查询、同源分析、引物设计与热图可视化工具。
+联系人：谭文荣 教授
+邮箱：wenrongtan@swust.edu.cn
