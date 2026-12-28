@@ -4,7 +4,7 @@
 
 - 运行平台：Windows 10 / 11 x64
 - 技术栈：Electron 45.8.2、NCBI BLAST+ 2.17.0、primer3_core 2.6.1 / oligotm、Node.js（Electron 内置）
-- 当前版本：v1.4.2.1（本地源码与运行目录已更新至 1.4.2.1（由原未发布的内部版本 1.4.2 更名，内容并入），**本次未推送远端 Release**；GitHub Releases 当前最新公开二进制发布见下载节，历史更新见 [CHANGELOG.md](CHANGELOG.md)）
+- 当前版本：v1.4.2.1（Windows x64 完整运行包见 [Releases](https://github.com/Remo261227/PoplarBLAST/releases) 页面）
 
 > 本仓库只放源码、工具脚本和文档。数据库（约数百 MB 至 GB 级）、BLAST+ 引擎与打包好的 exe 不进 Git，请到 Releases 页面下载完整的 Windows 发布包。
 
@@ -12,7 +12,7 @@
 
 - **v1.4 扩展本地库**：毛果杨 v4.1 CDS / 蛋白质 / mRNA（`ptr_cds`、`ptr_pep`、`ptr_rna`，各 52,400 条）、拟南芥 TAIR10 蛋白质（`ath_pep`，48,321 条）、741 启动子（`promoters.sqlite`）、50 个载体 / 40 种限制酶（`vectors.json`）、11 个转录组 DEG 数据集（221,173 行）；保留原五个内置库。
 - **登录号查询**：右上角「登录号查询」支持一次最多 60 个毛果杨登录号/简写/`POPTR_` 别名/蛋白 ID，显示位置、注释、GO/Pfam/InterPro、DEG 概览并可加入热图；首页查询框输入简写自动弹出候选下拉。
-- **同源分析**：本地 BLASTP 同时检索 741 蛋白库与拟南芥 TAIR10 蛋白库，输出同源表、拟南芥 AGI/摘要、GO/结构域/DEG 概览；741 同源行可载入 741 CDS/启动子到引物设计。
+- **同源分析**：支持自选毛白杨 741、毛果杨 v4.1 或拟南芥 TAIR10 蛋白库做本地同源比对，查看注释与表达差异概览。
 - **引物设计 / 载体克隆 / 引物校验**：按 rxy-primer-design 与 primer-design 技能实现 primer3 引物设计（PCR/qPCR/自定义）、热力学 TH、pair-aware 特异性筛查、50 载体/40 酶酶切方案与带尾引物建议、独立引物校验；毛果杨模板带禁用警告。
 - **DEG 热图**：仿 TBtools 式矩阵可视化，支持本地 DEG 矩阵（简写/别名、11 数据集）与自定义矩阵、原始值/行/列 z-score、三种色板、行列聚类、数值显示，导出 PNG/TSV。
 - **首次启动说明**：首次打开弹出软件用途与使用限制，确认后写入 `%LOCALAPPDATA%\PoplarBLAST\settings.json`（`introSeen` 合并写入），之后不再自动弹出；「关于」可随时重看。
@@ -37,7 +37,7 @@
 
 ## 下载与运行
 
-1. 在本仓库的 **Releases** 页面下载完整的 Windows 包（当前已发布 v1.1.0 的 `PoplarBLAST-v1.1.0-Windows-x64.zip` 与 v1.3.1 的 `PoplarBLAST-v1.3.1-Windows-x64.zip`；v1.2.0 与 v1.3.0 的运行包尚未上传 Releases）。
+1. 在 **Releases** 页面下载最新 Windows 完整运行包：[PoplarBLAST-v1.4.2.1-Windows-x64.zip](https://github.com/Remo261227/PoplarBLAST/releases/download/v1.4.2.1-win-x64/PoplarBLAST-v1.4.2.1-Windows-x64.zip)。历史版本（如 v1.3.1、v1.1.0）可在 [Releases 列表](https://github.com/Remo261227/PoplarBLAST/releases) 中查看。
 2. 用 Windows 自带的「全部解压缩」解压到本机磁盘（例如 `D:\PoplarBLAST`），保留全部子文件夹；压缩包和解压文件合计建议预留 3 GB 空间。
 3. 双击绿色叶子图标的 `PoplarBLAST.exe`。运行时无需安装 Python、Node.js，也无需另外下载基因组。
 4. 首次使用建议点右上角「自检」。详细使用说明见随包的 `01-ReadMe.txt` 或应用内 F1「使用说明」。
@@ -107,14 +107,13 @@ PoplarBLAST/
 
 | 版本 | 日期 | 作者 | 主要更新 | 发布包 |
 |---|---|---|---|---|
-| v1.4.2.1 | 2026-12-28 | rxy | 修复引物特异性跨参考序列拼接假产物；修复热图聚类索引、自定义矩阵空字段左移、色板零点居中/数值色标/标签截断与缺失值距离；同源结果按蛋白合并 HSP 并支持自选目标基因组（741/毛果杨 v4.1/TAIR10）继续分析；载体自动加尾仅采用筛选通过的有效酶对；引物设计弹窗正文不再展示项目规则内容（原正文规则块与规则说明弹窗均已移除），仅在窗口右上角标注不可点击的纯徽标「rxy-cas9-primer 规则」，Cas9 靶点设计弹窗正文规则介绍段同步隐藏、右上角原有徽标保留不变；目标数据库下拉按物种合并为 5 项（毛果杨 Populus trichocarpa / 毛白杨 Populus tomentosa / 毛白杨 GM15 · PTv2 基因组 / 毛果杨 v4.1 · 转录本 mRNA / 拟南芥 TAIR10 · 蛋白质），按序列类型自动选库（核酸默认 CDS 库、蛋白质模式用蛋白库，核酸模式可在「查 CDS 库 / 查基因组」间切换），合并项仅在 UI 状态层做虚拟分组映射、后端检索与序列提取均使用真实库 key，首页染色体长度图仍取对应基因组绘制；DEG 热图基因输入框补充边框；补充 DEG 热图来源、null≠不表达及 4,770/8,933 未映射数据缺口说明 | 本地源码更新，未上传 Releases |
-| v1.4.1 | 2026-12-28 | rxy | 顶部仅保留「使用说明」按钮（去掉独立「关于」按钮）；首启自动弹出「使用说明」弹窗并保留 `introSeen` 已读标记；使用说明弹窗宽度定为原宽度 105%（882px，自适应不超出可视范围）；弹窗内新增「关于我们」按钮打开独立「关于我们」弹窗。软件名仍为 PoplarBLAST | 源码在 `main` |
-| v1.4.0 | 2026-12-28 | rxy | 扩展毛果杨/拟南芥/741 启动子/载体/DEG 数据库；新增登录号查询、同源分析、引物设计（热力学、特异性、载体克隆、校验）、DEG 热图、首次启动说明；调整 CDS 判定顺序；使用说明新增“关于我们”。**感谢 xyh 的贡献** | 源码在 `main` |
-| v1.3.1 | 2026-12-28 | rxy | 修复 Cas9 毛果杨模板锁绕过、非 NGG PAM 混入脱靶统计、结果行结构域 isoform 错配、非毛果杨库结构域空态提示、CDS 无效字符提示与不完整 CDS 标注；同步最终数据库 | [v1.3.1-win-x64](https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.3.1-win-x64) |
-| v1.3.0 | 2026-12-26 | rxy | 毛果杨置顶为默认库；Potri. 本地基因详情、结构域注释、完整 CDS 自动翻译（BLASTN + TBLASTN 双结果）；Cas9 靶点设计（评分、脱靶率、同源基因预测、引物表） | 源码在 `main`，Windows 包尚未上传 Releases |
-| v1.2.0 | 2026-12-26 | rxy | 新增第五个内置库：毛果杨 v4.1 基因组（GCA_000002775.4，19 条染色体 + 27 scaffold，34,699 个基因），下拉、染色体图、自检同步更新 | Windows 包尚未上传 Releases |
-| v1.1.0 | 2026-12-26 | 豪豪子 | 由“豪豪子”开发的首个 Windows x64 公开版：毛白杨 741 / GM15 基因组、741 CDS / 蛋白质四个内置库，BLASTN/TBLASTN/BLASTX/BLASTP、命中详情、FASTA 提取、TSV 导出、自建库、自检 | [v1.1.0-win-x64](https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.1.0-win-x64) |
-
+| v1.4.2.1 | 2026-12-28 | rxy | 修复引物跨序列拼接与热图聚类、空值对齐问题；优化同源片段合并并支持自选目标蛋白库；数据库下拉按物种合并为 5 项并按序列类型自动选库；精简引物与 Cas9 弹窗规则提示及界面样式。 | [v1.4.2.1-win-x64](https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.4.2.1-win-x64) |
+| v1.4.1 | 2026-12-28 | rxy | 统一顶部「使用说明」入口与首启弹窗；调整使用说明弹窗宽度与滚动布局；补充并更新「关于我们」团队介绍与联系方式。 | 源码在 main 分支 |
+| v1.4.0 | 2026-12-28 | rxy | 扩展毛果杨、拟南芥、启动子与载体等本地数据；新增登录号查询、同源分析、引物设计、DEG 热图与首次启动说明；优化 CDS 判定提示并补充团队与联系方式说明。**感谢 xyh 的贡献** | 源码在 main 分支 |
+| v1.3.1 | 2026-12-28 | rxy | 修复 Cas9 模板锁定与 PAM 脱靶过滤问题；改进结构域匹配与 CDS 提示；同步数据库。 | [v1.3.1-win-x64](https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.3.1-win-x64) |
+| v1.3.0 | 2026-12-26 | rxy | 毛果杨置顶为默认库；新增 Potri. 基因详情、结构域注释、CDS 自动翻译双结果与 Cas9 靶点设计。 | 源码在 main 分支 |
+| v1.2.0 | 2026-12-26 | rxy | 新增毛果杨 v4.1 基因组内置库、染色体图与自检项。 | 源码在 main 分支 |
+| v1.1.0 | 2026-12-26 | 豪豪子 | 首个 Windows x64 公开版：四个毛白杨内置库与 BLAST 比对、FASTA 提取、TSV 导出、自建库与自检。 | [v1.1.0-win-x64](https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.1.0-win-x64) |
 ## 关于我们
 
 ### 一、团队与依托单位
