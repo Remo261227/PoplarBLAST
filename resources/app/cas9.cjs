@@ -1,6 +1,8 @@
 'use strict';
 // Cas9 target / adapter primer design, ported from the built-in Cas9 primer rules v2.0.
 // Rules: pYLCRISPR/Cas9-DH/B (dicot), 19-bp / 20-bp pools ranked separately,
+// canonical NGG PAM only in off-target summaries.
+// Off-target summarization: only NGG PAM sites are counted.
 // PAM NGG, exclude NGGG / TTTT / GC outside 30-80%, prefer 19-bp pool and
 // sites close to ATG. Off-target screening uses BLAST-short + Doench 2016 CFD.
 
@@ -335,9 +337,12 @@ function summarizeOfftargets(out, targets, tables, geneLookup) {
     const qseq = c[13].toUpperCase(), sseq = c[14].toUpperCase();
     if (qseq.includes('-') || sseq.includes('-') || sseq.length !== 23) continue;
     const off20 = sseq.slice(0, 20), offPam = sseq.slice(20, 23);
+    // Only canonical NGG PAM sites (A/C/G/T + GG) are counted. BLAST can return
+    // non-NGG PAM alignments because of mismatches; those must not enter on/off counts.
+    if (!/^[ACGT]GG$/.test(offPam)) continue;
     let mm = 0;
     for (let i = 0; i < 20; i++) if (t.site20[i] !== off20[i]) mm++;
-    const isOn = mm === 0 && offPam[1] === 'G' && offPam[2] === 'G';
+    const isOn = mm === 0;
     let cfd = null;
     if (isOn) cfd = 1.0;
     else {

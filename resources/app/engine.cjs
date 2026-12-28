@@ -178,38 +178,52 @@ class Blast {
    };
   }finally{sql.close()}
  }
+ ptrCdsMatch(seq){
+  const s=String(seq||'').toUpperCase().replace(/U/g,'T');
+  if(!s||s.length>100000||!/^[ACGT]+$/.test(s))return {ptr:false};
+  const sql=new DatabaseSync(path.join(this.refs,'genes.sqlite'),{readOnly:true});
+  try{
+   const hit=sql.prepare('SELECT id,gene,protein FROM transcript WHERE cds=? LIMIT 1').get(s);
+   return hit?{ptr:true,transcript:hit.id,gene:hit.gene,protein:hit.protein}:{ptr:false};
+  }finally{sql.close()}
+ }
+ cas9Check(seq){return this.ptrCdsMatch(seq)}
  domains(data={}){
   const sql=new DatabaseSync(path.join(this.refs,'genes.sqlite'),{readOnly:true});
   try{
-   let tx=null,gene=data.gene||null,protein=data.protein||null;
+   let tx=null,gene=data.gene||null,protein=data.protein||null,fallback=false,defaulted=false,hashMatch=null;
    if(data.transcript)tx=sql.prepare('SELECT id,gene,protein,aa_len FROM transcript WHERE id=?').get(data.transcript);
-   else if(gene)tx=sql.prepare('SELECT id,gene,protein,aa_len FROM transcript WHERE gene=? AND selected=1 LIMIT 1').get(gene);
    if(tx){gene=tx.gene;protein=tx.protein;}
+   // Prefer an exact protein sequence match (e.g. the query translation from a
+   // specific isoform) over the gene's default selected transcript.
+   if(!tx&&!protein&&typeof data.aa==='string'&&/^[A-Z*]+$/i.test(data.aa)){
+    const aa=data.aa.toUpperCase();
+    const hash=createHash('sha256').update(aa,'utf8').digest('hex');
+    if(gene)hashMatch=sql.prepare('SELECT ps.gene AS gene,ps.protein AS protein,ps.aa_len AS aa_len FROM protein_seq ps WHERE ps.source=? AND ps.seq_hash=? AND ps.gene=? LIMIT 1').get('ptr',hash,gene);
+    if(!hashMatch)hashMatch=sql.prepare('SELECT ps.gene AS gene,ps.protein AS protein,ps.aa_len AS aa_len FROM protein_seq ps WHERE ps.source=? AND ps.seq_hash=? LIMIT 1').get('ptr',hash);
+    if(hashMatch){gene=hashMatch.gene;protein=hashMatch.protein;fallback=true;}
+   }
+   if(!protein&&!tx&&gene){
+    tx=sql.prepare('SELECT id,gene,protein,aa_len FROM transcript WHERE gene=? AND selected=1 LIMIT 1').get(gene);
+    if(tx){protein=tx.protein;defaulted=true;}
+   }
    const select='SELECT name,acc,description,start,end,hmm_from,hmm_to,i_evalue,score,protein,gene FROM domains';
    const pack=rows=>rows.map(r=>({
     name:r.name,acc:r.acc||'',description:r.description||'',start:r.start,end:r.end,
     hmmFrom:r.hmm_from,hmmTo:r.hmm_to,iEvalue:r.i_evalue,score:r.score,protein:r.protein,gene:r.gene
    }));
-   let rows=[],label='',fallback=false;
+   let rows=[],label='';
    if(protein){
     rows=sql.prepare(select+' WHERE source=? AND protein=? ORDER BY start,name').all('ptr',protein);
     if(rows.length)label=`${gene||''}${gene?' · ':''}${protein}`;
    }
-   if(!rows.length&&gene){
+   if(!rows.length&&!protein&&gene){
     rows=sql.prepare(select+' WHERE source=? AND gene=? ORDER BY protein,start,name').all('ptr',gene);
     if(rows.length)label=gene;
    }
-   if(!rows.length&&typeof data.aa==='string'&&/^[A-Z*]+$/i.test(data.aa)){
-    const aa=data.aa.toUpperCase();
-    const hash=createHash('sha256').update(aa,'utf8').digest('hex');
-    const hit=sql.prepare('SELECT ps.gene AS gene,ps.protein AS protein FROM protein_seq ps WHERE ps.source=? AND ps.seq_hash=? LIMIT 1').get('ptr',hash);
-    if(hit){
-     rows=sql.prepare(select+' WHERE source=? AND protein=? ORDER BY start,name').all('ptr',hit.protein);
-     if(rows.length){label=`查询蛋白匹配到 ${hit.gene} · ${hit.protein}`;gene=hit.gene;protein=hit.protein;fallback=true;}
-    }
-   }
    return {
-    found:rows.length>0,gene,protein,label,fallback,aaLen:tx?.aa_len||null,
+    found:rows.length>0,gene,protein,label,fallback,defaulted,aaLen:tx?.aa_len??hashMatch?.aa_len??null,
+    dbKey:data.dbKey||null,dbName:data.dbName||null,
     source:'NCBI CDD/Pfam Region 注释（本地离线）',domains:pack(rows),
     message:rows.length?'':'本地结构域注释库未收录该蛋白的结构域信息。'
    };
@@ -219,6 +233,8 @@ class Blast {
   const {seq,gene,targets=3,genome='pt741'}=data||{};
   const upper=String(seq||'').toUpperCase();
   expect(upper.length>=30&&upper.length<=20000&&/^[ACGT]+$/.test(upper),'Cas9 靶点设计需要 30–20,000 bp 且仅含 A/T/C/G 的 CDS 序列。');
+  const ptrHit=this.ptrCdsMatch(upper);
+  expect(!ptrHit.ptr,`该序列与毛果杨 v4.1 转录本 ${ptrHit.transcript}（${ptrHit.gene}）的 CDS 完全一致，按课题规则不能作为毛白杨 Cas9 模板。请改用毛白杨 741 / GM15 的 CDS。`);
   expect(['pt741','gm15'].includes(genome),'脱靶初筛仅支持内置毛白杨 741 或 GM15 基因组（不使用毛果杨 v4.1 替代）。');
   const result=cas9.design(upper,{gene,targets});
   const total19=result.pools['19bp'].length,total20=result.pools['20bp'].length;

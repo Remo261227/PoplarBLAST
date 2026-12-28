@@ -2,6 +2,22 @@
 
 本文件记录 PoplarBLAST 各版本的主要变更（格式参考 Keep a Changelog）。源码在 `main` 分支，发布包见仓库 Releases 页面。
 
+## [v1.3.1] - 2026-12-28
+
+本版主题：修复 v1.3.0 已登记的几项功能硬伤，不改数据库结构，并同步最终版 `genes.sqlite`。
+
+### 修复
+
+- **Cas9 毛果杨模板锁绕过（P0）**：新增毛果杨 `transcript.cds` 精确匹配校验；带 `>Potri.` 标题直接锁定，裸 CDS 粘贴到 Cas9 窗口时自动识别并锁定，后端 `engine.cas9()` 也会拒绝。毛果杨详情页提供「复制 CDS（FASTA）」与「复制纯 CDS」两个按钮。
+- **Cas9 脱靶统计混入非 NGG PAM**：`summarizeOfftargets` 现在只保留 `^[ACGT]GG$` 的 PAM 位点，非 NGG PAM（如 AAG、AGA）不再进入 on-target、≤3 错配、CFD 与位点脱靶率统计。
+- **结果行结构域 isoform 错配**：结果行点击「结构域」时优先用查询蛋白 SHA-256 精确匹配对应毛果杨蛋白 isoform；只有无法精确匹配时才回退到基因默认转录本，并在弹窗中注明可能不对应本次命中的 isoform。
+- **非毛果杨库结构域空态**：结构域库只覆盖毛果杨 v4.1；毛白杨/自建库未匹配到完全一致的毛果杨蛋白时，弹窗明确说明当前库没有内置结构域注释。
+- **CDS 提示与不完整 CDS 标注**：DNA 输入含 X、数字等无效字符时同样弹出「你看看这是cds吗？」并保留详细错误；从不完整转录本详情页点击 BLAST 自动填入时，标题标注「不完整CDS」，只运行 BLASTN、不自动翻译 TBLASTN。
+
+### 改进
+
+- Cas9 结果页、使用说明和 TSV 说明补充 NGG 过滤口径、位点脱靶率定义、脱靶指标不参与选靶淘汰等说明；自检新增 NGG 过滤、毛果杨裸 CDS 锁定与结构域 isoform 回归检查。
+
 ## [v1.3.0] - 2026-12-26
 
 本版主题：把毛果杨 v4.1 作为默认模式参考基因组，新增加基因详情、结构域、完整 CDS 自动翻译双结果与 Cas9 靶点设计。
@@ -59,7 +75,8 @@
 - 核酸/蛋白质序列 BLASTN、TBLASTN、BLASTX、BLASTP 比对；命中详情、逐位比对、FASTA 提取（负链自动反向互补）、TSV 导出；添加自建库；一键自检。
 - `Support/VC_redist.x64.exe`（Microsoft Visual C++ v14 x64 运行库）。
 
-[Unreleased]: https://github.com/Remo261227/PolarBLAST/commits/main
-[v1.3.0]: https://github.com/Remo261227/PolarBLAST/commits/main
-[v1.2.0]: https://github.com/Remo261227/PolarBLAST/commits/main
-[v1.1.0]: https://github.com/Remo261227/PolarBLAST/releases/tag/v1.1.0-win-x64
+[Unreleased]: https://github.com/Remo261227/PoplarBLAST/commits/main
+[v1.3.1]: https://github.com/Remo261227/PoplarBLAST/commits/main
+[v1.3.0]: https://github.com/Remo261227/PoplarBLAST/commits/main
+[v1.2.0]: https://github.com/Remo261227/PoplarBLAST/commits/main
+[v1.1.0]: https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.1.0-win-x64

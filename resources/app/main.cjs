@@ -66,6 +66,8 @@ function launch(engine){
       post('lookup',{reqId:d.reqId,...engine.lookup(d.query)});return;
     case 'domains':
       post('domains',{reqId:d.reqId,...engine.domains(d)});return;
+    case 'cas9check':
+      post('cas9check',{reqId:d.reqId,...engine.cas9Check(d.seq)});return;
     case 'runtime':
       await shell.openExternal(publicRuntime);return;
     case 'test':

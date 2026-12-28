@@ -1,6 +1,6 @@
-﻿PoplarBLAST 1.3.0　｜　杨树 BLAST（毛果杨 / 毛白杨）　｜　Windows 10 / 11 x64
+﻿PoplarBLAST 1.3.1　｜　杨树 BLAST（毛果杨 / 毛白杨）　｜　Windows 10 / 11 x64
 
-本版主题：把毛果杨 v4.1 作为默认模式参考基因组；加入 Potri. 登录号本地基因详情、结构域查看、完整 CDS 自动翻译并同屏给出 BLASTN + TBLASTN 结果、Cas9 靶点设计（含评分、脱靶率与同源基因预测），并把全部毛白杨基因组放到与毛果杨分开的分组。
+本版主题：在 1.3.0 基础上修复已登记的功能问题（Cas9 毛果杨模板锁绕过、非 NGG PAM 混入脱靶统计、结果行结构域 isoform 错配、CDS 无效字符提示与不完整 CDS 标注、非毛果杨库结构域空态说明），并同步最终版 genes.sqlite。
 
 如何开始
 1. 用 Windows 的「全部解压缩」把整个压缩包解压到本机磁盘，例如 D:\PoplarBLAST。请保留所有子文件夹。压缩包和解压文件合计建议预留 3 GB 空间。
@@ -9,6 +9,13 @@
 4. 默认目标数据库为「毛果杨 v4.1 · 基因组」。选择「核酸」或「蛋白质」，粘贴序列或按 Ctrl+O 导入文本；用 Ctrl+Enter 开始比对。F1 打开使用说明。
 5. 在查询框只输入一个毛果杨登录号（如 Potri.001G473200、Potri.001G473200.1、Potri.T001500），点击「检索基因」直接打开本地基因详情页，不运行 BLAST。只支持 Potri. 开头的毛果杨基因名或转录本号；其他基因组登录号不做本地检索。
 6. 点击命中行查看逐位比对、基因 ID 和区间，按需要提取 FASTA。导出 TSV 可用 Excel 打开，导出范围包含当前页签的当前筛选全部页。程序退出前请保存需要的结果。
+
+1.3.1 修复与改动
+• Cas9 模板锁：毛果杨详情页提供“复制 CDS（FASTA）”和“复制纯 CDS”。带 >Potri. 标题的输入会直接锁定；复制纯 CDS 或手动粘贴裸 CDS 时，程序按本地 transcript.cds 精确比对识别毛果杨来源，并在打开 Cas9 窗口与后端开始设计前双重校验拒绝，不能绕过锁定设计毛白杨 Cas9 靶点。
+• Cas9 脱靶统计：脱靶汇总仅统计 NGG PAM（A/C/G/T + GG）位点，非 NGG PAM（如 AAG、AGA）不再计入 on-target、≤3 错配、CFD 与位点脱靶率；结果页、使用说明和导出说明补充统计口径及“脱靶指标不参与选靶淘汰”。
+• 结构域 isoform：结果行点击“结构域”时优先用查询蛋白 SHA-256 精确匹配毛果杨蛋白 isoform，显示对应结构域；未找到完全一致蛋白时才回退到基因默认转录本，并明确提示可能不对应本次命中的具体 isoform。非毛果杨库未匹配到完全一致蛋白时，明确说明当前库没有内置结构域注释。
+• CDS 提示与不完整 CDS：DNA 输入含 X、数字等无效字符时也弹出“你看看这是cds吗？”并保留行内详细错误；从毛果杨详情页自动填入不完整转录本时，FASTA 标题标注“不完整CDS”，点击比对仅运行 BLASTN，不自动翻译 TBLASTN。
+• 版本与数据库：版本号更新为 1.3.1；同步最终版 genes.sqlite（含全量毛果杨结构域注释）。
 
 1.3.0 新增与改动
 • 毛果杨置顶与分组：数据库下拉框把毛果杨单独成组并置顶、默认选中；毛白杨 741 与 GM15 基因组一组，毛白杨 741 的 CDS/蛋白库一组，自建库一组。标题与说明同步改为杨树 BLAST（毛果杨 / 毛白杨）。
@@ -27,12 +34,12 @@
 默认目标是毛果杨 v4.1。默认「载入示例」核酸为 741 完整 CDS GWHTBJCQ000002（1308 bp，ATG…TAG）；也可手动输入 Potri.001G473200 体验本地基因详情页。坐标从 1 起算，包含两端。负链按命中方向提取为反向互补序列。每行是一个局部比对片段，重叠注释只说明位置关系。具体参数见应用内「使用说明」。
 
 源码与 GitHub 仓库
-源码仓库地址：https://github.com/Remo261227/PolarBLAST
+源码仓库地址：https://github.com/Remo261227/PoplarBLAST
 仓库默认分支为 main，只包含源码、工具脚本和说明（resources\app\**、tools\**、01-ReadMe.txt、README.md、docs\screenshots\**、.gitattributes、.gitignore）。
 内置数据库 resources\db、BLAST+ 程序 resources\engine、安装包与压缩包体积较大，不纳入 Git 仓库，请从 Releases 页面下载完整发布包（如 PoplarBLAST-Windows-x64.zip）。
 
 克隆与查看（Git 已加入 PATH 时）：
-  git clone https://github.com/Remo261227/PolarBLAST.git
+  git clone https://github.com/Remo261227/PoplarBLAST.git
   cd PoplarBLAST
   git status
   git log --oneline --decorate -8

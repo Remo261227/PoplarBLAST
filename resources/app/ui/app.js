@@ -37,7 +37,7 @@ const CODON={TTT:'F',TTC:'F',TTA:'L',TTG:'L',CTT:'L',CTC:'L',CTA:'L',CTG:'L',ATT
 const STOP=new Set(['TAA','TAG','TGA']);
 const POTRI_RE=/^Potri\.(?:\d{3}G\d{6}|T\d{6})(?:\.\d+)?$/i;
 let blastVersion='', protein=false, db=dbs[0],busy='',initialized=false,active=null,previous=null,lastRun=null,rows=[],filtered=[],page=0,index=0,timer,startTime,toastTime,extracting,currentTab='nuc';
-let lookupReq=0,geneReq=0,geneView=null,domainReq=0,cas9Source='custom',cas9LastResult=null,fromPotriInput='';
+let lookupReq=0,geneReq=0,geneView=null,domainReq=0,cas9CheckReq=0,cas9CheckedSeq='',cas9Source='custom',cas9LastResult=null,fromPotriInput='',fromIncompleteInput='';
 const pageSize=60;
 const program=()=> db.prot ? (protein?'blastp':'blastx') : (protein?'tblastn':'blastn');
 function message(s=''){
@@ -161,7 +161,7 @@ function parse(text){
    if(!r.seq)throw Error('第 '+(i+1)+' 条序列为空，请检查 FASTA 标题。');
    if(r.name.length>500)r.name=r.name.slice(0,500);
    const bad=r.seq.match(protein?/[^A-Z*]/g:/[^ACGTURYSWKMBDHVN]/g);
-   if(bad)throw Error('第 '+(i+1)+' 条序列含无效字符「'+[...new Set(bad)].slice(0,8).join(' ')+'」。'+(!protein&&/[EFILPQZOJX*]/.test(r.seq)?'如为氨基酸，请选择「蛋白质」。':'请移除行号、缺口或其他符号。'));
+   if(bad){const err=Error('第 '+(i+1)+' 条序列含无效字符「'+[...new Set(bad)].slice(0,8).join(' ')+'」。'+(!protein&&/[EFILPQZOJX*]/.test(r.seq)?'如为氨基酸，请选择「蛋白质」。':'请移除行号、缺口或其他符号。'));err.code='invalid_chars';throw err}
    if(!protein)r.seq=r.seq.replace(/U/g,'T');
    if(r.seq.length>100000)throw Error('单条查询最长为 10 万字符。大型参考序列请用「添加库」。');
    total+=r.seq.length;
@@ -214,6 +214,7 @@ function run(){
  if(busy||!initialized||document.querySelector('dialog[open]'))return;
  try{
    const rawText=$('query').value,trimmed=rawText.trim();
+   const annotatedIncomplete=!protein&&!!fromIncompleteInput&&rawText===fromIncompleteInput;
    const ps=potriState(rawText);
    if(ps.state==='valid'){lookupGene(ps.acc);return}
    if(ps.state==='invalid')throw Error(ps.message);
@@ -228,7 +229,11 @@ function run(){
    const isPair=!protein&&!db.prot&&opts.tool==='blastn';
    let cdsInfo=[],translations=[],invalidCds=[],aaQueries=[],messages=[];
    if(isPair){
-     cdsInfo=queries.map((q,i)=>({index:i,name:q.name,...classifyCds(q.seq)}));
+     cdsInfo=queries.map((q,i)=>{
+       const c=classifyCds(q.seq);
+       if(annotatedIncomplete&&c.ok)return {index:i,name:q.name,...c,ok:false,kind:'annotated_incomplete',message:'该转录本注释为不完整 CDS，仅运行 BLASTN，不自动翻译。'};
+       return {index:i,name:q.name,...c};
+     });
      for(const c of cdsInfo){
        if(c.ok){translations.push({index:c.index,name:c.name,aa:c.aa,cds:c.cds});if(c.aa.length>=3)aaQueries.push({index:c.index,aa:c.aa})}
        else{invalidCds.push({index:c.index,name:c.name,kind:c.kind,message:c.message});if(!messages.includes(c.message))messages.push(c.message)}
@@ -243,7 +248,10 @@ function run(){
    }else{
      send('search',{key:db.key,tool:opts.tool,task:opts.task,evalue:opts.evalue,targets:opts.targets,hsps:opts.hsps,filter:opts.filter,sequences:queries.map(q=>q.seq)});
    }
- }catch(err){message(err.message)}
+ }catch(err){
+   message(err.message);
+   if(!protein&&err.code==='invalid_chars')showCdsNotice(['你看看这是cds吗？',err.message]);
+ }
 }
 function lookupGene(acc){
  const req=++geneReq;
@@ -375,7 +383,8 @@ function render(){
   const label=(genomic?r.chr:r.id)||r.id;
   const sub=(previous.qIndices?.length>1?'Q'+(r.qi+1)+' · ':'')+(r.gene||((genomic||r.chr)?(genomic?r.id:r.chr):''));
   const strand=previous.db.prot?'':(r.c>r.d?'<span class="strand neg">−</span>':'<span class="strand">+</span>');
-  return '<tr data-row="'+i+'" tabindex="0" title="查看 '+esc(r.id)+' 的比对详情"><td><b>'+esc(label)+'</b>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</td><td>'+num(r.c)+'–'+num(r.d)+' '+strand+'</td><td>'+pct(r.pid)+'</td><td>'+pct(r.cover)+'<div class="meter"><div style="width:'+Math.min(100,r.cover)+'%"></div></div></td><td>'+esc(r.ev)+'</td><td>'+r.score+'</td><td class="actionCell"><button class="mini" data-domain="'+i+'" type="button" title="查看该命中基因的蛋白结构域">结构域</button></td><td>'+icon('right')+'</td></tr>';
+  const domainTitle=previous.db.key==='ptr'?'查看该命中基因的蛋白结构域':'查询是否与毛果杨蛋白完全一致并查看结构域（结构域库仅覆盖毛果杨 v4.1）';
+  return '<tr data-row="'+i+'" tabindex="0" title="查看 '+esc(r.id)+' 的比对详情"><td><b>'+esc(label)+'</b>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</td><td>'+num(r.c)+'–'+num(r.d)+' '+strand+'</td><td>'+pct(r.pid)+'</td><td>'+pct(r.cover)+'<div class="meter"><div style="width:'+Math.min(100,r.cover)+'%"></div></div></td><td>'+esc(r.ev)+'</td><td>'+r.score+'</td><td class="actionCell"><button class="mini" data-domain="'+i+'" type="button" title="'+esc(domainTitle)+'">结构域</button></td><td>'+icon('right')+'</td></tr>';
  }).join('');
  $('tableArea').scrollTop=0;
  $('empty').hidden=!!n;
@@ -466,7 +475,7 @@ function selectDB(key){
 /* ---------- Populus trichocarpa gene detail ---------- */
 function renderGene(data){
  geneView={...data,currentId:data.selectedId};
- $('gene').innerHTML='<div class="geneWrap"><div class="geneTop"><button class="link" id="geneBack" data-icon="left" type="button">返回概览</button><span class="badge">毛果杨 v4.1 · 本地基因详情</span></div><div class="geneTitle"><div><h1 id="geneName">'+esc(data.gene)+'</h1><p class="geneSub" id="geneSub"></p></div><div class="inline geneActions"><button class="secondary" id="geneDomain" type="button">查看结构域</button><button class="primary" id="geneBlast" data-icon="search" type="button">BLAST（自动输入 CDS）</button></div></div><div class="geneMetrics" id="geneMetrics"></div><div class="geneMain"><div class="txRow"><label for="txSelect">选择转录本</label><select id="txSelect"></select></div><p id="geneNotice" class="warn" hidden></p><div class="seqHead"><h3>CDS（编码序列）<span id="geneCdsLen"></span></h3><button class="link" id="geneCopyCds" data-icon="copy" type="button">复制 CDS</button></div><pre class="seqBox" id="geneCds"></pre><div class="seqHead"><h3>蛋白质序列<span id="geneAaLen"></span></h3><button class="link" id="geneCopyAa" data-icon="copy" type="button">复制蛋白</button></div><pre class="seqBox" id="geneAa"></pre><p class="geneFoot">默认选择规则：优先选择<b>完整且最长</b>的 CDS；若该基因在 GFF 中标注为 partial、没有完整 CDS，则显示最长 CDS 并标注不完整。登录号检索只支持毛果杨 Potri. 基因名或转录本号。</p></div></div>';
+ $('gene').innerHTML='<div class="geneWrap"><div class="geneTop"><button class="link" id="geneBack" data-icon="left" type="button">返回概览</button><span class="badge">毛果杨 v4.1 · 本地基因详情</span></div><div class="geneTitle"><div><h1 id="geneName">'+esc(data.gene)+'</h1><p class="geneSub" id="geneSub"></p></div><div class="inline geneActions"><button class="secondary" id="geneDomain" type="button">查看结构域</button><button class="primary" id="geneBlast" data-icon="search" type="button">BLAST（自动输入 CDS）</button></div></div><div class="geneMetrics" id="geneMetrics"></div><div class="geneMain"><div class="txRow"><label for="txSelect">选择转录本</label><select id="txSelect"></select></div><p id="geneNotice" class="warn" hidden></p><div class="seqHead"><h3>CDS（编码序列）<span id="geneCdsLen"></span></h3><span class="inline"><button class="link" id="geneCopyCds" data-icon="copy" type="button">复制 CDS（FASTA）</button><button class="link" id="geneCopyCdsRaw" type="button">复制纯 CDS</button></span></div><pre class="seqBox" id="geneCds"></pre><div class="seqHead"><h3>蛋白质序列<span id="geneAaLen"></span></h3><button class="link" id="geneCopyAa" data-icon="copy" type="button">复制蛋白</button></div><pre class="seqBox" id="geneAa"></pre><p class="geneFoot">默认选择规则：优先选择<b>完整且最长</b>的 CDS；若该基因在 GFF 中标注为 partial、没有完整 CDS，则显示最长 CDS 并标注不完整。登录号检索只支持毛果杨 Potri. 基因名或转录本号。</p></div></div>';
  document.querySelectorAll('#gene [data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon)));
  const sel=$('txSelect');
  sel.replaceChildren(...data.transcripts.map(t=>new Option(t.id+' · '+num(t.cdsLen)+' bp CDS · '+num(t.aaLen)+' aa · '+(t.complete?'完整':'不完整')+(t.id===data.selectedId?' · 默认':''),t.id)));
@@ -474,7 +483,8 @@ function renderGene(data){
  sel.onchange=()=>{const t=data.transcripts.find(x=>x.id===sel.value);if(t){geneView.transcript=t;geneView.currentId=t.id;paintTranscript()}};
  $('geneBack').onclick=()=>{view('home');intro()};
  $('geneDomain').onclick=()=>{const t=geneView.transcript;openDomainDialog({gene:geneView.gene,transcript:t.id},t.id+(t.protein?' · '+t.protein:''))};
- $('geneCopyCds').onclick=()=>{const t=geneView.transcript;if(t?.cds)send('copy',{text:t.cds})};
+ $('geneCopyCds').onclick=()=>{const t=geneView.transcript;if(t?.cds)send('copy',{text:'>'+t.id+' '+geneView.gene+(t.complete?' 完整CDS':' 不完整CDS')+'\n'+formatFasta(t.cds)})};
+ $('geneCopyCdsRaw').onclick=()=>{const t=geneView.transcript;if(t?.cds)send('copy',{text:t.cds})};
  $('geneCopyAa').onclick=()=>{const t=geneView.transcript;if(t?.aa)send('copy',{text:t.aa})};
  $('geneBlast').onclick=()=>blastFromGene();
  paintTranscript();view('gene');
@@ -491,16 +501,17 @@ function paintTranscript(){
  $('geneCds').textContent=formatFasta(t.cds||'');
  $('geneAa').textContent=formatFasta(t.aa||'');
  $('geneName').textContent=g.gene+(t.id!==g.gene?t.id.slice(g.gene.length):'');
+ $('geneBlast').innerHTML=icon('search')+esc(t.complete?'BLAST（自动输入 CDS）':'BLAST（不完整 CDS，仅 BLASTN）');
 }
 function blastFromGene(){
  if(!geneView?.transcript?.cds)return;
- const t=geneView.transcript;
- const text='>'+t.id+' '+geneView.gene+' 完整CDS\n'+t.cds;
+ const t=geneView.transcript,complete=!!t.complete;
+ const text='>'+t.id+' '+geneView.gene+(complete?' 完整CDS':' 不完整CDS')+'\n'+t.cds;
  db=dbs.find(d=>d.key==='ptr');protein=false;refreshDBs();mode(false);
- fill(text);fromPotriInput=$('query').value;
+ fill(text);fromPotriInput=$('query').value;fromIncompleteInput=complete?'':fromPotriInput;
  view('home');intro();
  $('query').focus();$('query').scrollTop=0;
- toast('已自动输入cds');
+ toast(complete?'已自动输入cds':'已自动输入不完整CDS（仅 BLASTN）');
 }
 /* ---------- domains ---------- */
 function openDomainDialog(payload,label){
@@ -514,12 +525,17 @@ function renderDomains(data){
  if(data.reqId!==domainReq)return;
  const body=$('domainBody');
  if(!data.found){
-  body.innerHTML='<div class="domainEmpty"><h3>未找到结构域注释</h3><p>'+esc(data.message||'本地结构域注释库未收录该蛋白的结构域信息。')+'</p><p class="note">当前结构域注释库离线内置了毛果杨 v4.1 蛋白的 NCBI CDD/Pfam Region 注释；非毛果杨命中只有在查询蛋白与已知毛果杨蛋白完全一致时才会回退显示。自建库不关联结构域注释。</p></div>';
+  const nonPtr=data.dbKey&&data.dbKey!=='ptr';
+  const detail=nonPtr
+   ? '当前使用的参考库「'+esc(data.dbName||data.dbKey)+'」没有内置结构域注释；本地结构域库只覆盖毛果杨 v4.1。只有查询蛋白与毛果杨已知蛋白完全一致时才会回退显示，此次未匹配到完全一致的毛果杨蛋白。'
+   : esc(data.message||'本地结构域注释库未收录该蛋白的结构域信息。');
+  body.innerHTML='<div class="domainEmpty"><h3>未找到结构域注释</h3><p>'+detail+'</p><p class="note">当前结构域注释库离线内置了毛果杨 v4.1 蛋白的 NCBI CDD/Pfam Region 注释；非毛果杨命中只有在查询蛋白与已知毛果杨蛋白完全一致时才会回退显示。自建库不关联结构域注释。</p></div>';
   return;
  }
  const title=data.label||data.gene||data.protein||'';
  let html='<div class="domainHead"><h3>'+esc(title)+'</h3><span class="badge">'+data.domains.length+' 个结构域</span></div>';
  if(data.fallback)html+='<p class="note">查询蛋白与毛果杨已知蛋白完全一致，显示 '+esc((data.gene||'')+' · '+(data.protein||''))+' 的结构域注释。</p>';
+ else if(data.defaulted)html+='<p class="note">未找到与查询蛋白完全一致的毛果杨蛋白，按基因 '+esc(data.gene||'')+' 的默认转录本显示结构域；结果可能不对应本次命中的具体 isoform。</p>';
  html+='<table class="dataTable"><thead><tr><th>结构域</th><th>登录号</th><th>位置 (aa)</th><th>描述</th></tr></thead><tbody>'+data.domains.map(d=>'<tr><td><span class="domainName">'+esc(d.name||'未命名结构域')+'</span></td><td><span class="domainAcc">'+esc(d.acc||'—')+'</span></td><td>'+num(d.start)+'–'+num(d.end)+'</td><td>'+esc(d.description||'—')+'</td></tr>').join('')+'</tbody></table>';
  html+='<p class="note">来源：'+esc(data.source||'NCBI CDD/Pfam Region 注释（本地离线）')+'。坐标为蛋白氨基酸位置；点击搜索结果的「结构域」或基因详情页的「查看结构域」可再次打开。注释随程序离线提供，不联网查询。</p>';
  body.innerHTML=html;
@@ -533,13 +549,13 @@ function openRowDomains(i){
  const r=filtered[i];if(!r)return;
  const gene=primaryGene(r);const payload={};let label='';
  if(gene){payload.gene=gene;label=gene}
+ if(r.transcript&&POTRI_RE.test(r.transcript))payload.transcript=r.transcript;
  const aa=getQueryAa(r.qi);
  if(aa){payload.aa=aa;if(!label)label='查询蛋白'}
- if(!gene&&!aa){
+ if(!gene&&!payload.transcript&&!aa){
   openDomainDialog({},'结构域');return;
  }
- if(r.id&&!r.spans&&!/^Potri\./i.test(r.id)&&!label)label=r.id;
- if(r.id&&!r.spans&&!/^Potri\./i.test(r.id))payload.protein=r.id;
+ if(previous?.db?.key){payload.dbKey=previous.db.key;payload.dbName=previous.db.name}
  if(r.spans?.length>1&&gene)label=gene+'（共 '+r.spans.length+' 个重叠基因，显示首个）';
  openDomainDialog(payload,label);
 }
@@ -551,9 +567,15 @@ function updateCas9SeqInfo(){
  if(c.ok)el.innerHTML='<span class="ok">✓ 完整 CDS：'+num(s.length)+' bp → '+num(c.aa.length)+' aa（ATG…'+esc(s.slice(-3))+'）</span>';
  else el.innerHTML='<span class="bad">✗ '+esc(c.message)+'</span>';
 }
+function lockCas9Ptr(detail){
+ cas9Source='ptr';
+ const info=detail?'（'+esc(detail)+'）':'';
+ $('cas9Block').innerHTML='<b>模板来自毛果杨 v4.1'+info+'，已锁定。</b><br>按课题规则，毛白杨 Cas9 选靶不能直接用毛果杨序列作模板。请改用毛白杨 741 / GM15 的 CDS；如在别处获得了毛白杨同源 CDS，可清空后手动输入，或点击下方“清空并手动输入毛白杨 CDS”。';
+ $('cas9Block').hidden=false;$('cas9Seq').disabled=true;$('cas9Run').disabled=true;$('cas9Clear').hidden=false;
+}
 function openCas9Dialog(){
  if(!lastRun||document.querySelector('dialog[open]'))return;
- cas9LastResult=null;cas9Source='custom';
+ cas9LastResult=null;cas9Source='custom';cas9CheckedSeq='';const checkReq=++cas9CheckReq;
  $('cas9Form').hidden=false;$('cas9Result').hidden=true;$('cas9Busy').hidden=true;$('cas9Stop').hidden=true;
  $('cas9Error').hidden=true;$('cas9Run').hidden=false;$('cas9Run').disabled=false;$('cas9Clear').hidden=true;$('cas9Block').hidden=true;$('cas9Seq').disabled=false;
  let seq='',name='';
@@ -563,13 +585,17 @@ function openCas9Dialog(){
  $('cas9Targets').value='3';$('cas9Genome').value='pt741';
  const ptrTmpl=isPtrTemplate(lastRun.input);
  if(ptrTmpl){
-  cas9Source='ptr';
-  $('cas9Block').hidden=false;$('cas9Seq').disabled=true;$('cas9Run').disabled=true;$('cas9Clear').hidden=false;
+  cas9CheckReq++;
+  lockCas9Ptr('');
+ }else if(seq&&!protein){
+  cas9CheckedSeq=cleanSeq(seq);
+  if(cas9CheckedSeq)send('cas9check',{seq:cas9CheckedSeq,reqId:checkReq});
  }
  updateCas9SeqInfo();
  $('cas9Dialog').showModal();
 }
 function unlockCas9(){
+ cas9CheckReq++;cas9CheckedSeq='';
  cas9Source='custom';$('cas9Block').hidden=true;$('cas9Seq').disabled=false;$('cas9Seq').value='';$('cas9Run').disabled=false;$('cas9Clear').hidden=true;$('cas9Error').hidden=true;
  updateCas9SeqInfo();$('cas9Seq').focus();$('cas9Dialog').querySelector('.content').scrollTop=0;
 }
@@ -580,7 +606,9 @@ function runCas9(){
  if(busy)return;
  $('cas9Error').hidden=true;
  if(cas9Source==='ptr'){cas9ShowError('模板来自毛果杨 v4.1，按课题规则不能直接用于毛白杨 Cas9 选靶。请改用毛白杨 741/GM15 的 CDS。');return}
- const seq=cleanSeq($('cas9Seq').value);
+ const raw=$('cas9Seq').value;
+ if(/>[^\n]*Potri\./i.test(raw)||/^Potri\./i.test(raw.trim())){cas9ShowError('模板来自毛果杨 v4.1（Potri.），已锁定。按课题规则不能直接用于毛白杨 Cas9 选靶，请改用毛白杨 741/GM15 的 CDS。');return}
+ const seq=cleanSeq(raw);
  if(!seq){cas9ShowError('请先粘贴毛白杨完整 CDS 序列。');return}
  const c=classifyCds(seq);
  if(!c.ok){cas9ShowError(c.message);return}
@@ -628,14 +656,14 @@ function renderCas9Result(d){
   const homDetail=t.homologCount==null?'脱靶初筛未完成，无法预测同源基因。':(t.homologCount>0?hom.map(g=>esc(g.name)+(g.acc?'（'+esc(g.acc)+'，'+esc(g.chr||'')+':'+num(g.lo)+'–'+num(g.hi)+'）':'')).join('、'):'所选基因组中未找到 0 错配完全一致的靶位点覆盖基因。');
   html+='<div class="casCard"><div class="casCardHead"><h3>'+esc(t.targetId)+' · '+esc(t.promoter)+' 启动子 · '+esc(t.pool)+' 池</h3><div class="scorePill">综合评分<b>'+esc(fmt3(t.ontargetHeuristic))+'</b></div></div>';
   html+='<div class="casSeqLine"><code>5\'-<span class="targetSeq">'+esc(t.target)+'</span> <span class="pamSeq">'+esc(t.pam)+'</span>-3\'</code><small>位置 '+num(t.start1)+'–'+num(t.end1)+'（'+esc(t.strand)+'链）· 距 ATG '+num(t.distToAtgBp)+' bp · 切点(1-based) '+num(t.cutAfter1)+' · GC '+Number(t.gc).toFixed(1)+'%</small></div>';
-  html+='<div class="casMetrics"><div><span>综合评分（0–1，本地启发式）</span><b>'+esc(fmt3(t.ontargetHeuristic))+'</b></div><div><span>CFD max / sum（越高脱靶风险越大）</span><b>'+esc(fmt3(t.cfdMax))+' / '+esc(fmt3(t.cfdSum))+'</b></div><div><span>位点脱靶率（≤3 错配）</span><b>'+esc(fmtPct(t.offtargetSiteRatePct))+'</b></div><div><span>预测可敲掉同源基因</span><b>'+esc(homTitle)+'</b></div></div>';
+  html+='<div class="casMetrics"><div><span>综合评分（0–1，本地启发式）</span><b>'+esc(fmt3(t.ontargetHeuristic))+'</b></div><div><span>CFD max / sum（越高脱靶风险越大）</span><b>'+esc(fmt3(t.cfdMax))+' / '+esc(fmt3(t.cfdSum))+'</b></div><div><span>位点脱靶率（≤3 错配，仅 NGG）</span><b>'+esc(fmtPct(t.offtargetSiteRatePct))+'</b></div><div><span>预测可敲掉同源基因</span><b>'+esc(homTitle)+'</b></div></div>';
   html+='<div class="casHomolog"><b>预测可敲掉同源基因：'+esc(homTitle)+'</b>　'+homDetail+'<br><span style="color:#6d817a">完全一致 on-target 位点 '+(t.ontargetHits??'—')+' 个；≤3 错配脱靶位点 '+(t.offtargetLe3mm??'—')+' 个（1/2/3 错配：'+(t.offtarget1mm??'—')+'/'+(t.offtarget2mm??'—')+'/'+(t.offtarget3mm??'—')+'）</span></div>';
   html+='<div class="casPrimers"><b>接头引物：</b><br>F <code>'+esc(t.adapterFName)+'</code>　5\'-'+esc(t.adapterF)+'-3\'<br>R <code>'+esc(t.adapterRName)+'</code>　5\'-'+esc(t.adapterR)+'-3\'</div></div>';
  }
  const primers=d.primerRows||[];
  html+='<div class="primerTitle"><h3>引物表（'+primers.length+' 条）</h3></div><div class="primerWrap"><table><thead><tr><th>类别</th><th>靶点</th><th>名称</th><th>序列 (5′→3′)</th><th>长度</th><th>GC%</th><th>说明</th></tr></thead><tbody>'+primers.map(p=>'<tr><td>'+esc(p.category)+'</td><td>'+esc(p.targetId)+'</td><td>'+esc(p.name)+'</td><td class="seqCell">'+esc(p.seq)+'</td><td>'+esc(p.length)+'</td><td>'+esc(p.gc)+'</td><td class="noteCell">'+esc(p.note)+'</td></tr>').join('')+'</tbody></table></div>';
  html+='<div class="casActions"><button class="secondary" id="cas9Again" data-icon="left" type="button">再设计一次</button><button class="secondary" id="cas9CopyPrimers" data-icon="copy" type="button">复制引物表 TSV</button><button class="secondary" id="cas9CopyTargets" data-icon="copy" type="button">复制靶点表 TSV</button><button class="primary" id="cas9Export" data-icon="download" type="button">导出 TSV</button></div>';
- html+='<div class="casFoot">说明：综合评分为内置 Cas9 选靶规则的本地启发式（GC 含量 + 末端碱基等，0–1），不等同于 CRISPR-P 在线综合分；CFD（Doench 2016）越高表示脱靶风险越大；位点脱靶率 = ≤3 错配位点数 ÷（完全一致 on-target 位点数 + ≤3 错配位点数）；同源基因预测为所选基因组中 0 错配完全一致的靶位点所覆盖基因的去重结果，仅供预测，需结合拷贝数与实验验证。完整 CDS 按全外显子处理（无内含子信息）。</div>';
+ html+='<div class="casFoot">说明：综合评分为内置 Cas9 选靶规则的本地启发式（GC 含量 + 末端碱基等，0–1），不等同于 CRISPR-P 在线综合分；CFD（Doench 2016）越高表示脱靶风险越大；脱靶初筛仅统计 NGG PAM 位点，非 NGG PAM 已排除；位点脱靶率 = ≤3 错配 NGG 位点数 ÷（完全一致 on-target NGG 位点数 + ≤3 错配 NGG 位点数），是初筛位点数量占比而非全基因组脱靶概率；同源基因预测为所选基因组中 0 错配完全一致的靶位点所覆盖基因的去重结果，仅供预测，需结合拷贝数与实验验证；脱靶指标在选靶后计算，不参与靶点淘汰。完整 CDS 按全外显子处理（无内含子信息）。</div>';
  $('cas9Result').innerHTML=html;
  document.querySelectorAll('#cas9Result [data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon)));
  $('cas9Again').onclick=()=>{ $('cas9Result').hidden=true;$('cas9Form').hidden=false;$('cas9Error').hidden=true;updateCas9SeqInfo();$('cas9Dialog').querySelector('.content').scrollTop=0; };
@@ -653,8 +681,8 @@ function handleCas9(data){
 /* ---------- events ---------- */
 $('dna').onclick=()=>{if(protein)mode(false)};$('protein').onclick=()=>{if(!protein)mode(true)};
 $('db').onchange=()=>selectDB($('db').value);
-$('clear').onclick=()=>{fill('');$('query').focus()};
-$('demo').onclick=()=>fill(examples[+protein]);
+$('clear').onclick=()=>{fromPotriInput='';fromIncompleteInput='';fill('');$('query').focus()};
+$('demo').onclick=()=>{fromPotriInput='';fromIncompleteInput='';fill(examples[+protein])};
 $('file').onclick=()=>send('file');
 $('help').onclick=()=>{if(!document.querySelector('dialog[open]'))$('guide').showModal()};
 $('add').onclick=()=>{$('dbname').value='';$('addDB').showModal()};
@@ -710,7 +738,7 @@ window.poplar.listen(data=>{
     initialized=true;refreshDBs();mode(false);$('run').disabled=false;break;
   case 'choose':if(!busy&&!document.querySelector('dialog[open]'))$('file').click();break;
   case 'help':$('help').click();break;
-  case 'file':fill(data.text);fromPotriInput='';toast('已载入 '+data.file);break;
+  case 'file':fill(data.text);fromPotriInput='';fromIncompleteInput='';toast('已载入 '+data.file);break;
   case 'start':run();break;
   case 'busy':if(!busy)setBusy(data.kind);break;
   case 'results':handleSingle(data);break;
@@ -726,6 +754,12 @@ window.poplar.listen(data=>{
     else{view('home');intro();message(data.error||'未找到毛果杨基因。')}
     break;
   case 'domains':renderDomains(data);break;
+  case 'cas9check':
+    if(data.reqId!==cas9CheckReq)return;
+    if(data.ptr&&$('cas9Dialog').open&&cas9Source==='custom'&&cleanSeq($('cas9Seq').value)===cas9CheckedSeq){
+      lockCas9Ptr(data.transcript+' · '+data.gene);
+    }
+    break;
   case 'cas9':handleCas9(data);break;
   case 'error':
     setBusy('');
