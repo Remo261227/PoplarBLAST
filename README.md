@@ -4,7 +4,7 @@
 
 - 运行平台：Windows 10 / 11 x64
 - 技术栈：Electron 45.8.2、NCBI BLAST+ 2.17.0、primer3_core 2.6.1 / oligotm、Node.js（Electron 内置）
-- 当前版本：v1.4.0（历史更新见 [CHANGELOG.md](CHANGELOG.md)）
+- 当前版本：v1.4.1（历史更新见 [CHANGELOG.md](CHANGELOG.md)）
 
 > 本仓库只放源码、工具脚本和文档。数据库（约数百 MB 至 GB 级）、BLAST+ 引擎与打包好的 exe 不进 Git，请到 Releases 页面下载完整的 Windows 发布包。
 
@@ -107,6 +107,7 @@ PoplarBLAST/
 
 | 版本 | 日期 | 作者 | 主要更新 | 发布包 |
 |---|---|---|---|---|
+| v1.4.1 | 2026-12-28 | rxy | 顶部仅保留「使用说明」按钮（去掉独立「关于」按钮）；首启自动弹出「使用说明」弹窗并保留 `introSeen` 已读标记；使用说明弹窗宽度定为原宽度 105%（882px，自适应不超出可视范围）；弹窗内新增「关于我们」按钮打开独立「关于我们」弹窗。软件名仍为 PoplarBLAST | 源码在 `main` |
 | v1.4.0 | 2026-12-28 | rxy | 扩展毛果杨/拟南芥/741 启动子/载体/DEG 数据库；新增登录号查询、同源分析、引物设计（热力学、特异性、载体克隆、校验）、DEG 热图、首次启动说明；调整 CDS 判定顺序；使用说明新增“关于我们”。**感谢 xyh 的贡献** | 源码在 `main` |
 | v1.3.1 | 2026-12-28 | rxy | 修复 Cas9 毛果杨模板锁绕过、非 NGG PAM 混入脱靶统计、结果行结构域 isoform 错配、非毛果杨库结构域空态提示、CDS 无效字符提示与不完整 CDS 标注；同步最终数据库 | [v1.3.1-win-x64](https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.3.1-win-x64) |
 | v1.3.0 | 2026-12-26 | rxy | 毛果杨置顶为默认库；Potri. 本地基因详情、结构域注释、完整 CDS 自动翻译（BLASTN + TBLASTN 双结果）；Cas9 靶点设计（评分、脱靶率、同源基因预测、引物表） | 源码在 `main`，Windows 包尚未上传 Releases |

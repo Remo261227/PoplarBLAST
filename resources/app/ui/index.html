@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PoplarBLAST 杨树 BLAST 1.4.0 · 毛果杨 / 毛白杨</title>
+<title>PoplarBLAST 杨树 BLAST 1.4.1 · 毛果杨 / 毛白杨</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -19,7 +19,6 @@
 <button id="btnHomolog" class="plain" data-icon="prot">同源分析</button>
 <button id="btnPrimer" class="plain" data-icon="dna">引物设计</button>
 <button id="btnHeat" class="plain" data-icon="file">热图</button>
-<button id="btnAbout" class="plain" data-icon="info">关于</button>
 <button id="help" class="plain" data-icon="help">使用说明</button>
 </header>
 <main>
@@ -139,8 +138,18 @@
 <div class="content"><p>使用内置示例检查五个数据库、毛果杨登录号检索与转录本、结构域注释与 isoform 区分、CDS 自动翻译与 TBLASTN、Cas9 靶点设计（含 NGG 过滤与毛果杨模板锁）、核酸和蛋白质比对、负链序列提取及临时建库。不会改动输入或已保存的结果。</p><pre id="diagnosis" aria-live="polite"></pre><button class="secondary" id="vc" hidden>打开微软官方运行库下载页</button></div>
 </dialog>
 <dialog id="guide">
-<div class="titleRow modal"><h2>使用说明</h2><button class="icon" data-icon="close" data-close aria-label="关闭"></button></div>
+<div class="titleRow modal"><h2>使用说明</h2><div class="inline" style="gap:8px"><button id="btnGuideAbout" class="secondary" type="button">关于我们</button><button class="icon" data-icon="close" data-close aria-label="关闭"></button></div></div>
 <div class="scroll content">
+<h3>一、软件用途</h3>
+<p>本软件为完全本地离线运行的杨树序列比对与查询工具，内置毛果杨 v4.1（默认库）、毛白杨三倍体 clone741、毛白杨二倍体 GM15（PTv2）参考基因组、741 CDS/蛋白、毛果杨 CDS/蛋白/mRNA 与拟南芥 TAIR10 蛋白库，以及 741 启动子、转录组 DEG 与载体注释库。</p>
+<p>支持核酸/蛋白 BLAST 比对、毛果杨登录号（含简写与别名）查询、本地同源分析、引物设计（参数预设、热力学与特异性初筛）、载体酶切方案、引物校验、DEG 热图、Cas9 候选靶点初筛、结构域/基因注释查看与 FASTA 提取。</p>
+<h3>二、使用限制与注意事项</h3>
+<p>1. <b>参考基因组不等于你的实验材料</b>：clone741 是特定三倍体参考株系组装（57 条染色体），不一定与手头材料三套等位完全一致；GM15 为二倍体组装（38 条染色体），不覆盖第三套等位且存在组装盲区。做 Cas9 选靶或关键引物合成前，必须用实测测序序列核对靶区序列与 PAM 位点。</p>
+<p>2. <b>默认库与坐标红线</b>：默认毛果杨 v4.1 库的坐标和 Potri. 注释属于毛果杨，<b>不能</b>直接当作毛白杨坐标去设计引物、载体或 Cas9；毛白杨选靶与引物设计须使用毛白杨 741/GM15 或实测序列（软件已对毛果杨模板设禁用/锁定提示）。</p>
+<p>3. <b>本地预测仅为初筛参考</b>：Cas9 脱靶初筛基于本地 BLAST-short（只统计 ≤3 错配且仅 NGG PAM，可能漏掉 bulge 等位点），位点脱靶率是初筛位点占比而非真实脱靶概率；引物候选、特异性与同源分析同样只是计算预测，不能替代湿实验验证。</p>
+<p>4. <b>注释覆盖有限</b>：结构域与完整转录本/CDS 注释主要来自毛果杨 v4.1；毛白杨命中大多不显示结构域，不代表该蛋白没有相应结构域；DEG/启动子/载体注释来源于内置本地库，请核对版本与适用条件。</p>
+<p>5. <b>完全离线运行，结果请及时保存</b>：软件不会上传任何序列；关闭后不保留历史比对记录，请及时导出 TSV/FASTA/PNG；自建库与个人设置保存在本机 %LOCALAPPDATA%\PoplarBLAST 目录。</p>
+
 <h3>毛果杨 v4.1 默认参考库与 Potri. 登录号</h3>
 <p>软件默认选中「毛果杨 v4.1 · Nisqually-1」模式参考基因组。数据库下拉框中毛果杨单独置顶，全部毛白杨参考基因组（741、GM15）与 741 的 CDS/蛋白库放在另一组。毛白杨选靶与引物设计请遵循课题规则：不能用毛果杨 v4.1 代替毛白杨基因组。</p>
 <p>在查询框只输入一个毛果杨登录号（如 <b>Potri.001G473200</b>、<b>Potri.001G473200.1</b> 或 <b>Potri.T001500</b>），点击「检索基因」即可打开本地基因详情页，不运行 BLAST。只支持 Potri. 开头的毛果杨基因/转录本；其他基因组登录号不做本地检索。基因详情页默认选择「完整且最长的 CDS」；若 GFF 标注为 partial 没有完整 CDS，则显示最长 CDS 并明确标注不完整。可切换该基因的不同转录本，查看并复制 CDS/蛋白序列、查看结构域，或点「BLAST（自动输入 CDS）」把所选转录本 CDS 填回查询框并切回毛果杨核酸模式（提示“已自动输入cds”）。</p>
@@ -174,29 +183,19 @@
 <tr><td>v1.3.0</td><td>rxy</td><td>毛果杨置顶分组、Potri 本地基因详情页、完整 CDS 自动翻译与 BLASTN/TBLASTN 双结果、离线结构域注释、Cas9 靶点设计与页面自检完善。</td></tr>
 <tr><td>v1.3.1</td><td>rxy</td><td>修复 Cas9 毛果杨模板锁绕过、非 NGG PAM 混入脱靶统计、结构域 isoform 错配、CDS 无效字符提示与不完整 CDS 标注、非毛果杨库结构域空态说明，并同步最终版 genes.sqlite。</td></tr>
 <tr><td>v1.4.0</td><td>rxy</td><td>扩展毛果杨 v4.1 CDS / 蛋白质 / mRNA 与拟南芥 TAIR10 蛋白质库（含 11 个转录组 DEG 数据集）；新增登录号批量查询（简写、别名、候选下拉）、本地同源分析、引物设计（参数预设、热力学与特异性筛查、载体克隆方案、引物校验）、DEG 热图（矩阵绘制、聚类、归一化、色板、导出 PNG/TSV）、首次使用用途与限制说明弹窗；CDS 判定顺序调整：先判断是否缺少 ATG 或终止密码子并提示“没有ATG或终止密码子”，通过后再判断序列内部终止密码子（保留原提示“该基因内部含有终止密码子，燕子博士曾被坑过”）。<b>感谢 xyh 的贡献。</b></td></tr>
+<tr><td>v1.4.1</td><td>rxy</td><td>顶部仅保留「使用说明」入口（移除独立「关于」按钮）；首次启动自动弹出「使用说明」弹窗并保留 settings.json 已读标记（introSeen）；「使用说明」弹窗宽度调整为原宽度的 105%（882px，min(882px, 96vw)，自适应不超出窗口可视范围）；弹窗内新增「关于我们」按钮，点击打开独立的「关于我们」弹窗展示学院与课题组介绍、博士招生信息、谭文荣教授个人主页链接与邮箱。</td></tr>
 </tbody></table>
-<h3>关于我们</h3>
+</div>
+<div id="guideAckBar" hidden><button id="guideAck" class="primary" type="button" style="width:100%;height:44px;font-size:15px">我已了解，开始使用</button></div></dialog>
+<dialog id="aboutDialog" class="small">
+<div class="titleRow modal"><h2>关于我们</h2><button class="icon" data-icon="close" data-close aria-label="关闭"></button></div>
+<div class="scroll content">
 <p>西南科技大学生命科学与农林学院位于四川省绵阳市，开展生命科学、农林科学相关的人才培养与科学研究。本软件由学院师生在科研工作中开发与维护，面向杨树分子生物学研究提供本地离线的序列比对、登录号查询、同源分析、引物设计与热图可视化工具。</p>
-<p>课题组正在招收博士研究生，曾发表多篇 PNAS、Plant Cell、New Phytologist 等期刊论文。详情见谭文荣教授个人主页：https://gmis.swust.edu.cn/TutorIntroduction/TutorInfo.aspx?zjbh=1020190025</p>
+<p>课题组正在招收博士研究生，曾发表多篇 PNAS、Plant Cell、New Phytologist 等期刊论文。</p>
+<p>谭文荣教授个人主页：<span style="user-select:all;word-break:break-all;color:#10664f">https://gmis.swust.edu.cn/TutorIntroduction/TutorInfo.aspx?zjbh=1020190025</span></p>
+<p><button id="aboutCopyUrl" class="secondary" type="button">复制个人主页链接</button></p>
 <p>联系人：谭文荣 教授　邮箱：wenrongtan@swust.edu.cn</p>
 </div></dialog>
-<dialog id="welcomeDialog" class="small">
-<div class="titleRow modal"><h2>欢迎使用 PoplarBLAST 杨树 BLAST v1.4 —— 软件用途与使用限制</h2><button class="icon" data-close data-icon="close" aria-label="关闭"></button></div>
-<div class="scroll content">
-<h3>一、软件用途</h3>
-<p>本软件为完全本地离线运行的杨树序列比对与查询工具，内置毛果杨 v4.1（默认库）、毛白杨三倍体 clone741、毛白杨二倍体 GM15（PTv2）参考基因组、741 CDS/蛋白、毛果杨 CDS/蛋白/mRNA 与拟南芥 TAIR10 蛋白库，以及 741 启动子、转录组 DEG 与载体注释库。</p>
-<p>支持核酸/蛋白 BLAST 比对、毛果杨登录号（含简写与别名）查询、本地同源分析、引物设计（参数预设、热力学与特异性初筛）、载体酶切方案、引物校验、DEG 热图、Cas9 候选靶点初筛、结构域/基因注释查看与 FASTA 提取。</p>
-<h3>二、使用限制与注意事项</h3>
-<p>1. <b>参考基因组不等于你的实验材料</b>：clone741 是特定三倍体参考株系组装（57 条染色体），不一定与手头材料三套等位完全一致；GM15 为二倍体组装（38 条染色体），不覆盖第三套等位且存在组装盲区。做 Cas9 选靶或关键引物合成前，必须用实测测序序列核对靶区序列与 PAM 位点。</p>
-<p>2. <b>默认库与坐标红线</b>：默认毛果杨 v4.1 库的坐标和 Potri. 注释属于毛果杨，<b>不能</b>直接当作毛白杨坐标去设计引物、载体或 Cas9；毛白杨选靶与引物设计须使用毛白杨 741/GM15 或实测序列（软件已对毛果杨模板设禁用/锁定提示）。</p>
-<p>3. <b>本地预测仅为初筛参考</b>：Cas9 脱靶初筛基于本地 BLAST-short（只统计 ≤3 错配且仅 NGG PAM，可能漏掉 bulge 等位点），位点脱靶率是初筛位点占比而非真实脱靶概率；引物候选、特异性与同源分析同样只是计算预测，不能替代湿实验验证。</p>
-<p>4. <b>注释覆盖有限</b>：结构域与完整转录本/CDS 注释主要来自毛果杨 v4.1；毛白杨命中大多不显示结构域，不代表该蛋白没有相应结构域；DEG/启动子/载体注释来源于内置本地库，请核对版本与适用条件。</p>
-<p>5. <b>完全离线运行，结果请及时保存</b>：软件不会上传任何序列；关闭后不保留历史比对记录，请及时导出 TSV/FASTA/PNG；自建库与个人设置保存在本机 %LOCALAPPDATA%\PoplarBLAST 目录。</p>
-</div>
-<div class="content" style="padding-top:0">
-<button id="welcomeAck" class="primary big" type="button">我已了解，开始使用</button>
-</div>
-</dialog>
 <dialog id="geneLookDialog">
 <div class="titleRow modal"><h2>登录号查询</h2><button class="icon" data-close data-icon="close" aria-label="关闭"></button></div>
 <div class="scroll content">

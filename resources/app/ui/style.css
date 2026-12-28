@@ -140,6 +140,9 @@ dialog{width:min(840px,92vw);max-height:90vh;padding:0;border:none;border-radius
 dialog[open]{display:flex;flex-direction:column}
 dialog::backdrop{background:#162f2963}
 dialog.small{width:475px}
+#guide{width:min(882px,96vw);max-width:96vw}
+#guide .scroll{flex:1 1 auto;min-height:0;overflow:auto}
+#guideAckBar{flex:none;padding:12px 24px 16px;border-top:1px solid var(--line);background:#fff}
 .modal{padding:15px 22px;border-bottom:1px solid var(--line);flex:none}
 .content{padding:22px 24px 25px;overflow:auto}
 .content p{font-size:14px;line-height:1.8;margin:7px 0 12px}

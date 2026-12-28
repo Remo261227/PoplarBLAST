@@ -746,8 +746,7 @@ function annoChips(a){
  return groups.map(([lab,arr])=>'<div class="annoGroup"><span class="annoLab">'+esc(lab)+'</span>'+arr.map(x=>'<span class="annoChip">'+esc(x)+'</span>').join('')+'</div>').join('');
 }
 /* ---------- 首次使用说明 ---------- */
-function openWelcome(){if(!$('welcomeDialog').open)$('welcomeDialog').showModal()}
-function closeWelcome(){$('welcomeDialog').close()}
+function openGuide(first=false){$('guideAckBar').hidden=!first;if(!$('guide').open)$('guide').showModal()}
 /* ---------- 登录号候选下拉 ---------- */
 function suggestReady(){
  const raw=$('query').value,t=raw.trim();
@@ -1311,7 +1310,7 @@ $('db').onchange=()=>selectDB($('db').value);
 $('clear').onclick=()=>{fromPotriInput='';fromIncompleteInput='';fill('');$('query').focus()};
 $('demo').onclick=()=>{fromPotriInput='';fromIncompleteInput='';fill(examples[+protein])};
 $('file').onclick=()=>send('file');
-$('help').onclick=()=>{if(!document.querySelector('dialog[open]'))$('guide').showModal()};
+$('help').onclick=()=>{if(!document.querySelector('dialog[open]'))openGuide(false)};
 $('add').onclick=()=>{$('dbname').value='';$('addDB').showModal()};
 $('build').onclick=()=>{$('addDB').close();send('add',{prot:$('dbType').value==='aa',name:$('dbname').value})};
 $('params').ontoggle=()=>{if($('params').open)$('params').scrollIntoView({block:'nearest'})};
@@ -1351,8 +1350,9 @@ $('btnLook').onclick=openGeneLook;
 $('btnHomolog').onclick=()=>openHomolog('');
 $('btnPrimer').onclick=()=>openPrimer();
 $('btnHeat').onclick=()=>openHeat();
-$('btnAbout').onclick=openWelcome;
-$('welcomeAck').onclick=()=>{introAckReq++;send('introAck',{reqId:introAckReq})};
+$('btnGuideAbout').onclick=()=>{if(!$('aboutDialog').open)$('aboutDialog').showModal()};
+$('guideAck').onclick=()=>{introAckReq++;send('introAck',{reqId:introAckReq})};
+$('aboutCopyUrl').onclick=()=>send('copy',{text:'https://gmis.swust.edu.cn/TutorIntroduction/TutorInfo.aspx?zjbh=1020190025'});
 $('lookRun').onclick=runLookupMany;
 $('lookAllHeat').onclick=()=>{if(!lastLookupFound.length){toast('暂无可绘制的已找到基因');return}openHeat(lastLookupFound);$('geneLookDialog').close()};
 $('homologRun').onclick=runHomolog;
@@ -1402,7 +1402,7 @@ window.poplar.listen(data=>{
     dbs.push(...data.databases.map(d=>({...d,custom:true})));
     db=dbs.find(d=>d.key==='ptr')||dbs[0];
     initialized=true;refreshDBs();mode(false);$('run').disabled=false;
-    if(data.introSeen!==true&&!document.querySelector('dialog[open]'))openWelcome();
+    if(data.introSeen!==true&&!document.querySelector('dialog[open]'))openGuide(true);
     break;
   case 'choose':if(!busy&&!document.querySelector('dialog[open]'))$('file').click();break;
   case 'help':$('help').click();break;
@@ -1436,8 +1436,8 @@ window.poplar.listen(data=>{
     renderLookupMany(data);break;
   case 'introAck':
     if(data.reqId!==introAckReq)break;
-    if(!data.ok)toast(data.error||'写入首次使用标记失败');
-    closeWelcome();break;
+    if(!data.ok){toast(data.error||'写入首次使用标记失败');break}
+    $('guideAckBar').hidden=true;if($('guide').open)$('guide').close();break;
   case 'template':handleTemplate(data);break;
   case 'vectors':renderVectors(data);break;
   case 'vectorScheme':renderVectorScheme(data);break;

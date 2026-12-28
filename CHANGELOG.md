@@ -2,6 +2,18 @@
 
 本文件记录 PoplarBLAST 各版本的主要变更（格式参考 Keep a Changelog）。源码在 `main` 分支，发布包见仓库 Releases 页面。
 
+## [v1.4.1] - 2026-12-28
+
+本版主题：统一说明入口与弹窗交互调整，版本号升级为 1.4.1（软件名称仍为 PoplarBLAST，不改变其他技术标识）。
+
+### 改进
+
+- **顶部按钮精简**：去掉独立的「关于」按钮，只保留一个「使用说明」按钮（其余功能按钮保持不变）。
+- **首启弹窗统一**：首次启动自动弹出的弹窗改为「使用说明」弹窗（内容顶部包含软件用途与使用限制说明，底部提供「我已了解，开始使用」按钮）；首启逻辑与 `settings.json` 的 `introSeen` 已读标记（合并写入）完全保留，后续启动不再自动弹出。
+- **使用说明宽度**：在原 `840px` 基础上调整为 **105%（`882px`）**，即 `min(882px, 96vw)` 并限制 `max-width:96vw`（按反馈在 150% 的 1260px 基础上再减 30%：`1260×0.7=882`），排版协调且不会超出窗口可视范围。
+- **独立「关于我们」弹窗**：原「使用说明」底部的“关于我们”内容移至独立「关于我们」弹窗（`#aboutDialog`）；点击「使用说明」弹窗右上角「关于我们」按钮打开。完整保留西南科技大学生命科学与农林学院介绍、课题组招收博士研究生及 PNAS / Plant Cell / New Phytologist 论文介绍、谭文荣教授个人主页链接（含复制链接按钮）和邮箱 `wenrongtan@swust.edu.cn`。
+- **版本号**：`package.json`、窗口标题、内置使用说明版本记录、`01-ReadMe.txt` 同步更新为 `1.4.1`。
+
 ## [v1.4.0] - 2026-12-28
 
 本版主题：参考 xyh1.9.4 的功能思路（仅参考思路与交互设计，未照搬代码），扩展毛果杨与拟南芥本地数据库，新增登录号查询、同源分析、引物设计/载体克隆/引物校验、DEG 热图与首次启动说明。**感谢 xyh 的贡献。**
@@ -98,6 +110,7 @@
 - `Support/VC_redist.x64.exe`（Microsoft Visual C++ v14 x64 运行库）。
 
 [Unreleased]: https://github.com/Remo261227/PoplarBLAST/commits/main
+[v1.4.1]: https://github.com/Remo261227/PoplarBLAST/commits/main
 [v1.4.0]: https://github.com/Remo261227/PoplarBLAST/commits/main
 [v1.3.1]: https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.3.1-win-x64
 [v1.3.0]: https://github.com/Remo261227/PoplarBLAST/commits/main
