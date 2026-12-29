@@ -2,7 +2,22 @@
 
 本文件记录 PoplarBLAST 各版本的主要变更。完整运行包请前往 [Releases](https://github.com/Remo261227/PoplarBLAST/releases) 页面下载。
 
-## [v1.4.2.1] - 2026-12-28
+## [v1.4.3] - 2026-12-29
+
+### 修复
+- **DEG 热图显示色标与导出跟当前归一化一致**：行/列 Z-score 模式按标准化后的显示矩阵计算色标范围、画布数值、缺失计数和导出值；TSV 表头标注当前单位，缺失写空值不写 0；色标标注单位，PNG/TSV 导出文件名区分模式；原始值顺序色板保留精确数值。Z-score 是标准化值，不等同于原始表达量或 log2FC；灰色/空值为 NA，不按 0 或不表达处理。
+- **内置 DEG Top 50 回填去重**：先按基因分组，只保留该基因在所有比较组中 |log2FC| 最大的一行，再按幅度取前 N（默认 50、上限 200），确保最多 50 个不同基因。排名仍只按 |log2FC|，不筛 padj/FDR 或上下调方向；padj 缺失不代表显著，回填 Top 50 不等于差异表达显著基因集。
+- **引物特异性错配计入替换和缺口**：按引物坐标统计替换与 gap 碱基，3' 端窗口按引物位置计算，不再跳过 gap 而把末端缺口当作零错配放行。BLAST 特异性为启发式初筛，不能替代全基因组核查或湿实验验证。
+- **同源结果 E-value=0 正确汇总**：0 作为合法有限值参与计数汇总，不再被误当作缺失/无穷；非数值或负数仍按无效处理。E-value 为 0 表示数值下溢至极小（通常很显著），不是严格零概率。
+
+### 新增
+- **按内置参考基因组坐标提取区段**：登录号查询弹窗支持三个内置基因组参考库——毛果杨 v4.1 `ptr`（GCA_000002775.4）、毛白杨 741 `pt741`（GWHBJCQ00000000）、毛白杨 GM15 `gm15`（GCA_018804465.1）。可按染色体/scaffold 名称或登录号输入 1-based 闭区间（含起止）及正/负链；单次最多 5,000,000 bp；负链输出反向互补，负链请直接选负链不要交换起终点。返回带 `reference/db/coordinate` 元数据的 FASTA（70 字符换行）；预览超过 10,000 字符仅截断显示，复制/保存使用完整序列；不触发 BLAST，不支持 CDS、蛋白、mRNA 或自建库。
+
+### 验证与范围
+- 真实本地库诊断 25 项检查通过；11 个内置 DEG 数据集 Top 50 回填均为 50 个不同基因；坐标提取通过三个内置参考库、正负链、首末碱基、越界与非法输入回归；隔离暂存副本真实界面冒烟通过。
+- 本版已同步提交 main 分支并打 tag `v1.4.3`，发布含数据库与 BLAST 引擎的 Windows x64 免安装运行包，见 [Releases](https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.4.3)；源码包供阅读与二次开发，普通用户请下载 Windows-x64 运行包。
+
+## [v1.4.2] - 2026-12-28
 
 ### 修复
 - **引物特异性**：修复不同染色体或参考序列上的引物命中被误拼为扩增产物的问题。
@@ -85,7 +100,8 @@
 - 支持 BLASTN / TBLASTN / BLASTX / BLASTP 比对、命中详情、FASTA 提取、TSV 导出、自建库与一键自检。
 - 附带 Visual C++ x64 运行库安装程序。
 
-[v1.4.2.1]: https://github.com/Remo261227/PoplarBLAST/commits/main
+[v1.4.3]: https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.4.3
+[v1.4.2]: https://github.com/Remo261227/PoplarBLAST/commits/main
 [v1.4.1]: https://github.com/Remo261227/PoplarBLAST/commits/main
 [v1.4.0]: https://github.com/Remo261227/PoplarBLAST/commits/main
 [v1.3.1]: https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.3.1-win-x64

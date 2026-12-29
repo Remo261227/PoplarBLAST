@@ -13,6 +13,7 @@ const cas9=require('./cas9.cjs');
 const cfd=require('./cfd.json');
 const proteome=new Set(['pep','ptr_pep','ath_pep']);
 const builtins=['pt741','gm15','ptr','cds','pep','ptr_cds','ptr_pep','ptr_rna','ath_pep'];
+const genomeReferences=Object.freeze({ptr:'GCA_000002775.4',pt741:'GWHBJCQ00000000',gm15:'GCA_018804465.1'});
 const tools=['blastn','tblastn','blastp','blastx','blastdbcmd','makeblastdb'];
 const fields='6 qseqid saccver pident length qstart qend sstart send evalue bitscore qlen slen qframe sframe mismatch gaps qseq sseq stitle';
 const validKey=k=>typeof k==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(k);
@@ -473,6 +474,24 @@ class Blast {
    }finally{sql.close()}
   }
   throw new Error('未知模板来源。');
+ }
+ async extractRegion(data,signal){
+  const {key,id,lo,hi,strand}=data;
+  expect(typeof key==='string'&&Object.hasOwn(genomeReferences,key),'请选择内置基因组参考库；不支持 CDS、蛋白、转录本或自建库。');
+  expect(typeof id==='string'&&/^[a-z0-9_][a-z0-9_.|-]{0,510}$/i.test(id)&&id.toLowerCase()!=='all','请输入一个有效的染色体或 scaffold ID。');
+  expect(inRange(lo,1,2147483647)&&inRange(hi,1,2147483647),'起止坐标必须为从 1 开始的正整数。');
+  expect(lo<=hi,'起点不得大于终点；提取负链时请选择负链，不要交换坐标。');
+  expect(hi-lo<5000000,'单次最多提取 5,000,000 bp。');
+  expect(strand==='+'||strand==='-','请选择输出链（+ 或 -）。');
+  const {dir}=this.target(key);
+  const {out}=await this.execute('blastdbcmd',['-db','ref','-entry',id,'-outfmt','%l'],dir,{signal,maxBytes:4096});
+  const length=Number(out.trim());
+  expect(/^\d+$/.test(out.trim())&&Number.isSafeInteger(length)&&length>0,'无法确定所选染色体的唯一长度，请核对参考库和 ID。');
+  expect(hi<=length,`坐标超出 ${id} 的范围（1–${length}）。`);
+  const {sequence}=await this.extract({key,id,lo,hi,reverse:strand==='-'},signal);
+  const reference=genomeReferences[key];
+  const fasta=`>${id}:${lo}-${hi}(${strand}) reference=${reference} db=${key} coordinate=1-based-closed\n${sequence.match(/.{1,70}/g).join('\n')}\n`;
+  return {ok:true,reference,key,id,lo,hi,strand,length,bp:sequence.length,fasta};
  }
  async extract(data,signal){
   const {key,id,lo,hi,reverse}=data,{dir,prot}=this.target(key);

@@ -270,19 +270,35 @@ function listDatasets(engine) {
   }
 }
 
-// 辅助：返回某数据集内 |log2FC| 最大的前 limit 个基因，供热图补基因时使用。
+// Each gene is represented by its largest |log2FC| across all contrasts.
+// Resolve ties consistently; only then rank genes and apply the limit.
+function selectTopGeneRows(sql,dataset,limit){
+  return sql.prepare(`
+    WITH ranked AS (
+      SELECT base, contrast_id, comparison, log2fc, padj, direction,
+             ABS(CAST(log2fc AS REAL)) AS magnitude,
+             ROW_NUMBER() OVER (
+               PARTITION BY base
+               ORDER BY ABS(CAST(log2fc AS REAL)) DESC, contrast_id, log2fc, padj, comparison, direction
+             ) AS within_gene
+      FROM ptr_deg
+      WHERE dataset=? AND base IS NOT NULL AND TRIM(base)<>'' AND log2fc IS NOT NULL
+    )
+    SELECT base, contrast_id, comparison, log2fc, padj, direction
+    FROM ranked WHERE within_gene=1 ORDER BY magnitude DESC, base LIMIT ?
+  `).all(dataset,limit);
+}
+
 function topGenesForDataset(engine, data = {}) {
   const dataset = normalize(data.dataset);
   if (!engine || !engine.refs) return { ok: false, error: '引擎引用路径缺失。', genes: [] };
   if (!dataset) return { ok: false, error: '请提供 dataset。', genes: [] };
-  const limit = Number.isFinite(data.limit) && data.limit > 0 ? Math.min(Number(data.limit), 200) : 50;
+  const limit = Number.isInteger(data.limit) && data.limit > 0 ? Math.min(data.limit, 200) : 50;
 
   const sql = openGenes(engine);
   try {
     if (!tableExists(sql, 'ptr_deg')) return { ok: false, error: 'ptr_deg 表不存在。', genes: [] };
-    const rows = sql.prepare(
-      'SELECT base, contrast_id, comparison, log2fc, padj, direction FROM ptr_deg WHERE dataset=? ORDER BY ABS(CAST(log2fc AS REAL)) DESC LIMIT ?'
-    ).all(dataset, limit);
+    const rows = selectTopGeneRows(sql,dataset,limit);
     const genes = rows.map(r => ({
       base: r.base,
       contrastId: r.contrast_id,
@@ -292,10 +308,10 @@ function topGenesForDataset(engine, data = {}) {
       direction: r.direction || '',
       label: r.base
     }));
-    return { ok: true, dataset, genes };
+    return { ok: true, dataset, genes, ranking: '按不同基因取该数据集所有比较组中的最大 |log2FC| 排名' };
   } finally {
     sql.close();
   }
 }
 
-module.exports = { buildMatrix, listDatasets, topGenesForDataset };
+module.exports = { buildMatrix, listDatasets, topGenesForDataset, _internal: { selectTopGeneRows } };

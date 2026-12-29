@@ -67,7 +67,8 @@ function hspFromRow(row) {
   const qend = +row[5];
   const sstart = +row[6];
   const send = +row[7];
-  const evalueNum = Number.parseFloat(String(row[8])) || Number.POSITIVE_INFINITY;
+  const parsedEvalue = Number.parseFloat(String(row[8]));
+  const evalueNum = Number.isFinite(parsedEvalue) && parsedEvalue >= 0 ? parsedEvalue : Number.POSITIVE_INFINITY;
   return {
     subjectId,
     title: String(row[18] || ''),

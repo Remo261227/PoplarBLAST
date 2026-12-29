@@ -59,7 +59,7 @@ function launch(engine){
    const {canceled,filePaths}=await dialog.showOpenDialog(win,opts);
    return canceled?null:filePaths[0];
  };
- let job=null;
+ let job=null,regionJob=null;
  const run=async(event,fn,quiet=false)=>{
   if(job)throw new Error('请等当前任务完成。');
   const ticket=job=new AbortController();
@@ -70,8 +70,16 @@ function launch(engine){
   }finally{if(job===ticket)job=null}
  };
  const quickOps=new Set(['ready','suggest','lookup','lookupMany','domains','cas9check','template','primerCheck','vectors','vectorScheme','heatmap','datasets','topHeatmapGenes','introAck','runtime','save','saveImage','copy','show']);
- const handle=async(op,d)=>{
+  const handle=async(op,d)=>{
    if(op==='cancel'){job?.abort();return}
+   if(op==='extractRegion'){
+    if(!runtimeReady(engine))throw new Error(needRuntime+' 点击「自检」查看下载入口。');
+    if(regionJob)throw new Error('请等当前区段提取完成。');
+    regionJob=new AbortController();
+    try{post(op,{reqId:d.reqId,...await engine.extractRegion(d,regionJob.signal)})}
+    finally{regionJob=null}
+    return;
+   }
    if(job&&!quickOps.has(op))return;
    switch(op){
     case 'ready':
@@ -157,7 +165,7 @@ function launch(engine){
     if(file)await run('added',signal=>engine.add(file,d.prot===true,d.name,signal));
    }
  };
- const responseOps=new Set(['suggest','lookup','lookupMany','template','primerCheck','vectors','vectorScheme','heatmap','datasets','topHeatmapGenes','introAck']);
+ const responseOps=new Set(['suggest','lookup','lookupMany','extractRegion','template','primerCheck','vectors','vectorScheme','heatmap','datasets','topHeatmapGenes','introAck']);
  const longOps=new Set(['primerDesign','primerSpecificity','homolog']);
  const receive=(event,op,data)=>{
    if(event.sender!==wc||event.senderFrame!==wc.mainFrame||event.senderFrame.url!==pathToFileURL(html).href)return;
@@ -169,7 +177,7 @@ function launch(engine){
    });
  };
  ipcMain.on('poplar:action',receive);
- win.on('closed',()=>{job?.abort();ipcMain.removeListener('poplar:action',receive)});
+ win.on('closed',()=>{job?.abort();regionJob?.abort();ipcMain.removeListener('poplar:action',receive)});
  win.once('ready-to-show',()=>win.show());
  wc.on('did-fail-load',(_,code,reason)=>{dialog.showErrorBox(title,'页面加载失败。请完整解压软件。\n'+code+' '+reason)});
  win.loadFile(html);

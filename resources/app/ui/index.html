@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PoplarBLAST 杨树 BLAST 1.4.2.2 · 毛果杨 / 毛白杨</title>
+<title>PoplarBLAST 杨树 BLAST 1.4.3 · 毛果杨 / 毛白杨</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -187,6 +187,7 @@
 <tr><td>v1.3.1</td><td>rxy</td><td>修复 Cas9 毛果杨模板锁绕过、非 NGG PAM 混入脱靶统计、结构域 isoform 错配、CDS 无效字符提示与不完整 CDS 标注、非毛果杨库结构域空态说明，并同步最终版 genes.sqlite。</td></tr>
 <tr><td>v1.4.0</td><td>rxy</td><td>扩展毛果杨 v4.1 CDS / 蛋白质 / mRNA 与拟南芥 TAIR10 蛋白质库（含 11 个转录组 DEG 数据集）；新增登录号批量查询（简写、别名、候选下拉）、本地同源分析、引物设计（参数预设、热力学与特异性筛查、载体克隆方案、引物校验）、DEG 热图（矩阵绘制、聚类、归一化、色板、导出 PNG/TSV）、首次使用用途与限制说明弹窗；CDS 判定顺序调整：先判断是否缺少 ATG 或终止密码子并提示“没有ATG或终止密码子”，通过后再判断序列内部终止密码子（保留原提示“该基因内部含有终止密码子，燕子博士曾被坑过”）。<b>感谢 xyh 的贡献。</b></td></tr>
 <tr><td>v1.4.2</td><td>rxy</td><td>修复引物跨染色体误拼产物、热图聚类错位、自定义矩阵空字段错位与载体加尾误用无效酶对等问题；同源结果按蛋白合并片段并支持自选毛白杨 741、毛果杨或拟南芥蛋白库继续分析；按查询序列类型自动匹配对应目标数据库。</td></tr>
+<tr><td>v1.4.3</td><td>rxy</td><td>新增按参考基因组坐标提取正负链区段并导出 FASTA；统一热图绘制与导出矩阵，修正 Top 50 基因排名、引物错配计数及同源结果 E 值为 0 的汇总。</td></tr>
 </tbody></table>
 </div>
 <div id="guideAckBar" hidden><button id="guideAck" class="primary" type="button" style="width:100%;height:44px;font-size:15px">我已了解，开始使用</button></div></dialog>
@@ -242,6 +243,32 @@
 <button id="lookAllHeat" class="secondary" type="button">将全部已找到基因绘制热图</button>
 </div>
 <div id="lookStatus" class="note" hidden></div>
+<details>
+<summary>按坐标提取基因组区段</summary>
+<p class="note">输入所选组装的 1-based 闭区间（包含起点和终点），起点不得大于终点。负链输出反向互补。单次最多 5,000,000 bp。</p>
+<form id="regionForm">
+<div class="inline">
+<label>参考库 <select id="regionRef">
+<option value="ptr">毛果杨 v4.1（GCA_000002775.4）</option>
+<option value="pt741">毛白杨 741（GWHBJCQ00000000）</option>
+<option value="gm15">毛白杨 GM15 · PTv2（GCA_018804465.1）</option>
+</select></label>
+<label>染色体或 scaffold ID <input id="regionId" list="regionChromosomes" placeholder="Chr01 或 CM009290.2" required maxlength="511" spellcheck="false"></label>
+<datalist id="regionChromosomes"></datalist>
+</div>
+<div class="inline">
+<label>起点 <input id="regionStart" type="text" inputmode="numeric" pattern="[0-9]+" size="10" maxlength="10" required></label>
+<label>终点 <input id="regionEnd" type="text" inputmode="numeric" pattern="[0-9]+" size="10" maxlength="10" required></label>
+<label>输出链 <select id="regionStrand"><option value="+">正链 (+)</option><option value="-">负链 (-)</option></select></label>
+<button id="regionRun" class="primary" type="submit">提取区段</button>
+</div>
+</form>
+<p id="regionStatus" class="note" role="status"></p>
+<div id="regionResult" hidden>
+<label for="regionFasta">FASTA 预览</label><textarea id="regionFasta" rows="5" readonly spellcheck="false"></textarea>
+<div class="inline"><button id="regionCopy" class="secondary" type="button">复制 FASTA</button><button id="regionSave" class="secondary" type="button">保存 FASTA</button></div>
+</div>
+</details>
 <div id="lookResults"></div>
 </div>
 </dialog>
@@ -365,7 +392,7 @@
 </div>
 <div class="casBtnRow">
 <button id="heatLoad" class="primary" type="button">加载矩阵</button>
-<button id="heatTop50" class="secondary" type="button">取该数据集 Top 50</button>
+<button id="heatTop50" class="secondary" type="button" title="每个基因取该数据集所有比较组中的最大 |log2FC| 排名">取该数据集 Top 50 基因</button>
 </div>
 <p class="note">热图矩阵值来自 ptr_deg 差异表达统计的 log2FC，<b>不是</b>统一来源的原始表达量矩阵；不同数据集 / 列可能涉及不同物种、材料、处理与实验设计。无 DEG 记录的空值 / 灰色单元格只代表本地未收录该基因在该比较下的差异表达记录（可能未达显著阈值、未检测到或未映射），<b>不能直接解释为“不表达”</b>。另有 4,770 个未匹配 ptr_gene 的基因标识（对应 8,933 行差异表达记录）属源数据既有缺口，未纳入本检索表，亦未补造。</p>
 </div>
@@ -382,7 +409,7 @@
 </div>
 <div class="casBtnRow">
 <button id="heatPng" class="secondary" type="button">导出 PNG</button>
-<button id="heatTsv" class="secondary" type="button">导出矩阵 TSV</button>
+<button id="heatTsv" class="secondary" type="button">导出当前显示矩阵 TSV</button>
 <button id="heatCopy" class="secondary" type="button">复制矩阵</button>
 <span id="heatStatus" class="note" style="margin:0;flex:1"></span>
 </div>
@@ -391,5 +418,5 @@
 </div>
 </dialog>
 <div id="toast" hidden role="status"></div>
-<script src="lengths.js"></script><script src="app.js"></script>
+<script src="lengths.js"></script><script src="app.js"></script><script src="region.js"></script>
 </body></html>

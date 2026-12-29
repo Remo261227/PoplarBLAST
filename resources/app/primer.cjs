@@ -362,6 +362,21 @@ function pairSpecificityHits(hF,hR,productMin,productMax){
   return products;
 }
 
+// Count substitutions and gap bases. The tail is in primer coordinates, not
+// alignment columns; an insertion at/within its boundary also disrupts it.
+function primerAlignmentMismatches(qseq,sseq,primerLength,threePrimeBases){
+  const tailStart=Math.max(1,primerLength-threePrimeBases+1);
+  let qpos=0,mm=0,mm3=0;
+  for(let k=0;k<qseq.length;k++){
+    const qb=qseq[k],sb=sseq[k];
+    if(qb!=='-')qpos++;
+    if(qb===sb)continue;
+    mm++;
+    if((qb==='-'?qpos+1:qpos)>=tailStart)mm3++;
+  }
+  return {mm,mm3};
+}
+
 async function specificity(engine,data={},signal){
   data=data||{};
   try{
@@ -430,17 +445,7 @@ async function specificity(engine,data={},signal){
         issues.push('部分覆盖的 HSP 已剔除：'+c[0]+' '+sseqid+'（'+qstart+'-'+qend+'/'+primer.length+'）。');
         continue;
       }
-      let mm=0;
-      const aligned=[];
-      for(let k=0;k<qseq.length;k++){
-        const qb=qseq[k],sb=sseq[k];
-        if(qb==='-'||sb==='-')continue;
-        const isM=qb!==sb;
-        aligned.push(isM);
-        if(isM)mm++;
-      }
-      const tail=aligned.slice(-threePrimeBases);
-      const mm3=tail.filter(Boolean).length;
+      const {mm,mm3}=primerAlignmentMismatches(qseq,sseq,primer.length,threePrimeBases);
       if(mm>maxMismatch||mm3>maxThreePrimeMismatch)continue;
       const start=Math.min(sstart,send),end=Math.max(sstart,send);
       const alias=aliasStmt?.get(sseqid)?.alias||sseqid;
@@ -464,7 +469,7 @@ async function specificity(engine,data={},signal){
       '本结果为本地 in-silico 筛查，不是湿实验验证；普通 BLAST 单引物相似性结果不能作为特异性结论。',
       '“未找到产物”仅代表在所选参考库、给定错配/3′ 端窗口与产物长度范围内未发现；不代表基因组中不存在相似位点。',
       '三倍体杂合材料按多拷贝容忍理解；请结合预期目的产物坐标核对每个候选产物。',
-      'BLAST 为启发式发现：仅复核了返回 HSP 的全长比对，未返回的相似位点不会被发现。'
+      'BLAST 为启发式发现：仅复核了返回 HSP 的全长比对，未返回的相似位点不会被发现。错配计入替换和缺口碱基，3′ 窗口按引物位置计算。'
     ];
     return {
       ok:true,

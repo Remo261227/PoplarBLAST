@@ -1413,8 +1413,9 @@ function colorFor(v,scale,palette){
  return x<=0?mixColor('#2b6cb0','#ffffff',x+1):mixColor('#ffffff','#c5392f',x);
 }
 function fmtHeatNum(v){return Number.isFinite(v)?(Math.abs(v)>=10?v.toFixed(1):v.toFixed(2)):'—'}
+const heatUnits={raw:'原始值',rowZ:'行 Z-score',colZ:'列 Z-score'};
 // 在画布右侧绘制数值色标（含缺失图例），导出 PNG 时一并包含。
-function drawColorbar(ctx,x,y,w,h,scale,palette){
+function drawColorbar(ctx,x,y,w,h,scale,palette,unit){
  const grad=ctx.createLinearGradient(0,y+h,0,y);
  if(palette==='wor'){grad.addColorStop(0,'#ffffff');grad.addColorStop(1,'#d6541f')}
  else if(palette==='gbr'){grad.addColorStop(0,'#0f7a3d');grad.addColorStop(0.5,'#111111');grad.addColorStop(1,'#c5392f')}
@@ -1422,6 +1423,7 @@ function drawColorbar(ctx,x,y,w,h,scale,palette){
  ctx.fillStyle=grad;ctx.fillRect(x,y,w,h);
  ctx.strokeStyle='#c9d4cf';ctx.lineWidth=1;ctx.strokeRect(x,y,w,h);
  ctx.font='10px var(--mono)';ctx.textAlign='left';ctx.textBaseline='middle';
+ ctx.fillStyle='#33463f';ctx.fillText(unit,x,y-12);
  const ticks=palette==='wor'?[scale.max,(scale.min+scale.max)/2,scale.min]:[scale.max,0,scale.min];
  const ys=[y,y+h/2,y+h];
  ticks.forEach((t,i)=>{ctx.fillStyle='#33463f';ctx.beginPath();ctx.moveTo(x+w,ys[i]);ctx.lineTo(x+w+3,ys[i]);ctx.stroke();ctx.fillText(fmtHeatNum(t),x+w+6,ys[i])});
@@ -1434,14 +1436,16 @@ function drawHeat(){
  const rows=heatState.rowLabels,cols=heatState.colLabels;
  ctx.clearRect(0,0,cv.width,cv.height);
  if(!rows.length||!cols.length){$('heatStatus').textContent='暂无矩阵数据。';return}
- const norm=normalizeMatrix(heatState.matrix,$('heatNorm').value);
+ const mode=$('heatNorm').value;
+ const norm=normalizeMatrix(heatState.matrix,mode);
+ heatState.displayMatrix=norm;heatState.displayMode=mode;
  let rowOrder=rows.map((_,i)=>i),colOrder=cols.map((_,i)=>i);
  if($('heatClusterRow').checked)rowOrder=clusterOrder(norm);
  if($('heatClusterCol').checked)colOrder=clusterOrder(transpose(norm));
  heatState.rowOrder=rowOrder;heatState.colOrder=colOrder;
  // 循环收集有效数值求范围，避免大数组 Math.min(...all) 栈溢出；同时统计缺失单元格
  let min=Infinity,max=-Infinity,missing=0;
- for(const r of heatState.matrix)for(const v of r){if(v==null||!Number.isFinite(v)){missing++;continue}if(v<min)min=v;if(v>max)max=v}
+ for(const r of norm)for(const v of r){if(v==null||!Number.isFinite(v)){missing++;continue}if(v<min)min=v;if(v>max)max=v}
  if(!Number.isFinite(min)){min=0;max=1}
  const palette=$('heatPalette').value;
  let scale;
@@ -1462,7 +1466,7 @@ function drawHeat(){
  const cw=Math.max(11,Math.min(48,availW/cols.length)),ch=Math.max(11,Math.min(30,availH/rows.length));
  const cellsW=cw*cols.length,cellsH=ch*rows.length;
  const barX=labelW+cellsW+18,barW=18,barTop=labelH,barH=Math.min(160,Math.max(40,cellsH));
- const canvasW=barX+barW+78,canvasH=labelH+cellsH+16;
+ const canvasW=barX+barW+78,canvasH=Math.max(labelH+cellsH+16,barTop+barH+38);
  const dpr=window.devicePixelRatio||1;
  cv.width=canvasW*dpr;cv.height=canvasH*dpr;cv.style.width=canvasW+'px';cv.style.height=canvasH+'px';
  ctx.setTransform(dpr,0,0,dpr,0,0);
@@ -1485,19 +1489,20 @@ function drawHeat(){
   ctx.save();ctx.fillStyle='#33463f';ctx.translate(labelW+co*cw+cw/2,labelH-8);ctx.rotate(-Math.PI/4);ctx.textAlign='left';ctx.textBaseline='bottom';ctx.fillText(String(cols[ci]),0,0);ctx.restore();
  });
  ctx.restore();
- drawColorbar(ctx,barX,barTop,barW,barH,scale,palette);
- $('heatStatus').textContent=rows.length+' 行 × '+cols.length+' 列 · 色标范围：'+fmtHeatNum(scale.min)+' ~ '+fmtHeatNum(scale.max)+(palette==='wor'?'（顺序色板）':'（0 居中；灰色=缺失 NA）')+(missing?' · 缺失 '+missing+' 单元格':'')+(heatState.missing.length?' · 未匹配基因 '+heatState.missing.length:'')+(heatState.truncated?' · 列已截断':'');
+ drawColorbar(ctx,barX,barTop,barW,barH,scale,palette,heatUnits[mode]);
+ $('heatStatus').textContent=rows.length+' 行 × '+cols.length+' 列 · '+heatUnits[mode]+' 色标范围：'+fmtHeatNum(scale.min)+' ~ '+fmtHeatNum(scale.max)+(palette==='wor'?'（顺序色板）':'（0 居中；灰色=缺失 NA）')+(missing?' · 缺失 '+missing+' 单元格':'')+(heatState.missing.length?' · 未匹配基因 '+heatState.missing.length:'')+(heatState.truncated?' · 列已截断':'');
  $('heatNotes').innerHTML=(heatState.notes||[]).map(n=>'<p class="note">'+esc(n)+'</p>').join('');
 }
 function heatMatrixTSV(){
  const cols=heatState.colLabels,rows=heatState.rowLabels;
  const ro=heatState.rowOrder||rows.map((_,i)=>i),co=heatState.colOrder||cols.map((_,i)=>i);
- const head=[''].concat(co.map(i=>cols[i]));
+ const matrix=heatState.displayMatrix;
+ const head=['Gene ('+heatUnits[heatState.displayMode]+')'].concat(co.map(i=>cols[i]));
  const lines=[head.join('\t')];
- ro.forEach(ri=>{lines.push([rows[ri]].concat(co.map(ci=>heatState.matrix[ri]?.[ci]==null?'':heatState.matrix[ri][ci])).join('\t'))});
+ ro.forEach(ri=>{lines.push([rows[ri]].concat(co.map(ci=>Number.isFinite(matrix[ri]?.[ci])?matrix[ri][ci]:'')).join('\t'))});
  return lines.join('\r\n');
 }
-function heatExportPNG(){if(!heatState.rowLabels.length){toast('暂无热图可导出');return}send('saveImage',{dataUrl:$('heatCanvas').toDataURL('image/png'),file:'heatmap_'+Date.now()+'.png'})}
+function heatExportPNG(){if(!heatState.displayMatrix||!heatState.rowLabels.length||!heatState.colLabels.length){toast('暂无热图可导出');return}send('saveImage',{dataUrl:$('heatCanvas').toDataURL('image/png'),file:'heatmap_'+heatState.displayMode+'_'+Date.now()+'.png'})}
 /* ---------- 基因详情扩展 ---------- */
 function renderGeneExtra(g){
  let h='';
@@ -1593,7 +1598,7 @@ $('heatLoad').onclick=loadHeat;
 $('heatTop50').onclick=()=>{const ds=$('heatDataset').value;if(!ds){toast('请先选择数据集');return}send('topHeatmapGenes',{dataset:ds,limit:50,reqId:++topReq})};
 $('heatSampleBtn').onclick=()=>{$('heatCustomMatrix').value='Gene\tC1\tC2\tC3\nGeneA\t1.2\t\t0.8\nGeneB\t-1.1\t0.4\t-0.7\nGeneC\t0.3\t0.9\t-1.2'};
 $('heatPng').onclick=heatExportPNG;
-$('heatTsv').onclick=()=>{if(!heatState.rowLabels.length){toast('暂无矩阵');return}save(heatMatrixTSV(),'heatmap_matrix.tsv')};
+$('heatTsv').onclick=()=>{if(!heatState.displayMatrix||!heatState.rowLabels.length||!heatState.colLabels.length){toast('暂无矩阵');return}save(heatMatrixTSV(),'heatmap_matrix_'+heatState.displayMode+'.tsv')};
 $('heatCopy').onclick=()=>send('copy',{text:heatMatrixTSV()});
 ['heatNorm','heatPalette','heatClusterRow','heatClusterCol','heatShowValues'].forEach(id=>$(id).onchange=drawHeat);
 $('primerDialog').oncancel=()=>{if(primerLong||specLong){send('cancel');primerLong=false;specLong=false}};
@@ -1670,7 +1675,8 @@ window.poplar.listen(data=>{
     if(data.reqId!==topReq)return;
     if(!data.ok){toast(data.error||'未取到 Top 基因');break}
     const top=(data.genes||[]).map(g=>g.label||g.base);
-    if(top.length){$('heatGenes').value=top.join('\n');toast('已回填 '+top.length+' 个 Top 基因')}
+    if(top.length){$('heatGenes').value=top.join('\n');toast('已回填 '+top.length+' 个不同基因（按所有比较组中的最大 |log2FC| 排序）')}
+    else toast('该数据集无可排名的基因');
     break;
   case 'error':
     setBusy('');
