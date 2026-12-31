@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PoplarBLAST 杨树 BLAST 1.4.3 · 毛果杨 / 毛白杨</title>
+<title>PoplarBLAST 杨树 BLAST 1.4.5 · 毛果杨 / 毛白杨</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -187,7 +187,9 @@
 <tr><td>v1.3.1</td><td>rxy</td><td>修复 Cas9 毛果杨模板锁绕过、非 NGG PAM 混入脱靶统计、结构域 isoform 错配、CDS 无效字符提示与不完整 CDS 标注、非毛果杨库结构域空态说明，并同步最终版 genes.sqlite。</td></tr>
 <tr><td>v1.4.0</td><td>rxy，xyh</td><td>扩展毛果杨 v4.1 CDS / 蛋白质 / mRNA 与拟南芥 TAIR10 蛋白质库（含 11 个转录组 DEG 数据集）；新增登录号批量查询（简写、别名、候选下拉）、本地同源分析、引物设计（参数预设、热力学与特异性筛查、载体克隆方案、引物校验）、DEG 热图（矩阵绘制、聚类、归一化、色板、导出 PNG/TSV）、首次使用用途与限制说明弹窗；CDS 判定顺序调整：先判断是否缺少 ATG 或终止密码子并提示“没有ATG或终止密码子”，通过后再判断序列内部终止密码子（保留原提示“该基因内部含有终止密码子，燕子博士曾被坑过”）。</td></tr>
 <tr><td>v1.4.2</td><td>rxy</td><td>修复引物跨染色体误拼产物、热图聚类错位、自定义矩阵空字段错位与载体加尾误用无效酶对等问题；同源结果按蛋白合并片段并支持自选毛白杨 741、毛果杨或拟南芥蛋白库继续分析；按查询序列类型自动匹配对应目标数据库。</td></tr>
+<tr><td>v1.4.4</td><td>rxy</td><td>引物校验支持 10–36 nt、模板匹配与产物位置，显式提示引物错误；同源分析支持直接粘贴蛋白序列；修正载体优选酶对、Cas9 少选靶点启动子分配和零引物对界面异常。</td></tr>
 <tr><td>v1.4.3</td><td>rxy</td><td>新增按参考基因组坐标提取正负链区段并导出 FASTA；统一热图绘制与导出矩阵，修正 Top 50 基因排名、引物错配计数及同源结果 E 值为 0 的汇总。</td></tr>
+<tr><td>v1.4.5</td><td>rxy</td><td>修复自定义蛋白序列换库继续分析时蛋白丢失或误查旧登录号；同源分析支持功能基因名查询与歧义简写默认匹配提示；拦截多条 FASTA 蛋白序列被静默拼接成一条。</td></tr>
 </tbody></table>
 </div>
 <div id="guideAckBar" hidden><button id="guideAck" class="primary" type="button" style="width:100%;height:44px;font-size:15px">我已了解，开始使用</button></div></dialog>
@@ -276,9 +278,10 @@
 <div class="titleRow modal"><h2>同源分析</h2><button class="icon" data-close data-icon="close" aria-label="关闭"></button></div>
 <div class="scroll content">
 <div class="fields">
-<label>登录号 / 基因名<input id="homologQuery" type="text" spellcheck="false" placeholder="Potri.001G473200"></label>
+<label>登录号 / 基因名 / 别名（二选一）<input id="homologQuery" type="text" spellcheck="false" placeholder="Potri.001G473200"></label>
 <label title="单次 BLASTP 检索目标序列上限；结果按蛋白条目合并同一蛋白的多个 HSP 展示">最大命中数<select id="homologMax"><option value="5">5 个</option><option value="10" selected>10 个</option><option value="20">20 个</option></select></label>
 </div>
+<label for="homologProtein">蛋白序列（可选；填写后忽略登录号 / 基因名）<textarea id="homologProtein" rows="3" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off" placeholder="MALWMRLLPLLALLALWGPDPAAA…"></textarea></label>
 <div id="homologTopDbBar" style="margin:6px 0 4px">
 <p style="font-size:13px;font-weight:600;margin-bottom:4px">目标基因组（对应蛋白库，可多选）</p>
 <div class="inline" style="flex-wrap:wrap;gap:14px">
@@ -362,10 +365,10 @@
 </div>
 <div id="panelCheck" hidden>
 <div class="fields">
-<label>正向引物 F（5′→3′）<input id="primerCheckF" type="text" spellcheck="false"></label>
-<label>反向引物 R（5′→3′）<input id="primerCheckR" type="text" spellcheck="false"></label>
+<label>正向引物 F（5′→3′，10–36 nt）<input id="primerCheckF" type="text" spellcheck="false"></label>
+<label>反向引物 R（5′→3′，10–36 nt）<input id="primerCheckR" type="text" spellcheck="false"></label>
 </div>
-<label for="primerCheckTmpl">模板序列（可选，用于比对）<textarea id="primerCheckTmpl" rows="4" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off"></textarea></label>
+<label for="primerCheckTmpl">模板序列（可选，用于比对；ACGTN，20–20,000 bp）<textarea id="primerCheckTmpl" rows="4" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off"></textarea></label>
 <div class="fields">
 <label>一价盐 mM（可选）<input id="primerCheckSaltMon" type="number" step="0.1"></label>
 <label>二价盐 mM（可选）<input id="primerCheckSaltDivalent" type="number" step="0.1"></label>

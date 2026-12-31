@@ -1,5 +1,5 @@
 'use strict';
-// Cas9 target / adapter primer design, ported from the built-in Cas9 primer rules v2.0.
+// Cas9 target / adapter primer design, ported from rxy-cas9-primer v2.0.
 // Rules: pYLCRISPR/Cas9-DH/B (dicot), 19-bp / 20-bp pools ranked separately,
 // canonical NGG PAM only in off-target summaries.
 // Off-target summarization: only NGG PAM sites are counted.
@@ -193,7 +193,24 @@ function bestAssignment(targets, promoters) {
       bestCompat = compat; bestDisp = disp; bestPerm = perm.slice();
     }
   }
-  return { perm: bestPerm || idx, compat: bestCompat };
+  return { perm: bestPerm || idx, compat: bestCompat, disp: bestDisp };
+}
+// 少选靶点时，不能直接截取完整启动子方案的前 n 个槽位；应枚举 n 槽子集，
+// 优先选 TSS 兼容数最高的子集（同分取槽位下标和最小，再取分配位移最小）。
+function bestPlanAssignment(targets, plan) {
+  const m = targets.length;
+  let best = null;
+  for (const slots of combinations(plan.length, m)) {
+    const promoters = slots.map(i => plan[i]);
+    const r = bestAssignment(targets, promoters);
+    const slotCost = slots.reduce((a, b) => a + b, 0);
+    if (!best || r.compat > best.compat
+      || (r.compat === best.compat && slotCost < best.slotCost)
+      || (r.compat === best.compat && slotCost === best.slotCost && r.disp < best.disp)) {
+      best = { slots, promoters, perm: r.perm, compat: r.compat, disp: r.disp, slotCost };
+    }
+  }
+  return best || { slots: [], promoters: [], perm: targets.map((_, i) => i), compat: 0, disp: Infinity, slotCost: 0 };
 }
 function pickTargets(pools, k, minSpacing, promoters) {
   const picked = [];
@@ -247,8 +264,10 @@ function design(seqRaw, opts = {}) {
   if (!picked.length) throw new Error('没有满足间距与启动子兼容规则的候选靶点。');
   const warnings = [];
   if (picked.length < k) warnings.push(`只选到 ${picked.length} 个满足间距/启动子兼容的候选（要求 ${k} 个）；可减小最小切点间距或增加序列范围。`);
-  const n = picked.length, promoters = PROMOTER_PLANS[n];
-  const { perm, compat } = bestAssignment(picked, promoters);
+  const n = picked.length;
+  const planAssignment = bestPlanAssignment(picked, PROMOTER_PLANS[k]);
+  const promoters = planAssignment.promoters;
+  const { perm, compat } = planAssignment;
   if (compat < n) warnings.push(`有 ${n - compat} 个靶点无法与启动子 TSS 规则完全兼容，请人工检查。`);
   const targets = [];
   perm.forEach((ti, slot) => {

@@ -30,9 +30,40 @@ function tableExists(sql, name) {
   }
 }
 
-// 清洗蛋白序列：去空白、转大写、剔除蛋白字符以外的字符；stop 标记 * 保留。
+// 功能基因名回退：登录号/简写/别名未命中时，只读 genes.sqlite 的 ptr_func.symbol（忽略大小写）。
+// 恰好 1 个不同基因 → 用该基因走 engine.lookup；多个不同基因 → 返回候选列表由调用方报歧义错误；查不到 → 不处理。
+function resolveBySymbol(engine, raw) {
+  const s = String(raw || '').trim();
+  if (!s || typeof engine.lookup !== 'function') return { resolved: null };
+  let sql = null;
+  try {
+    sql = openDb(engine, 'genes.sqlite');
+    if (!tableExists(sql, 'ptr_func')) return { resolved: null };
+    const rows = sql.prepare('SELECT DISTINCT gene FROM ptr_func WHERE symbol=? COLLATE NOCASE').all(s);
+    const genes = [...new Set(rows.map((r) => r.gene).filter(Boolean))];
+    if (genes.length === 1) {
+      let r = null;
+      try { r = engine.lookup(genes[0]); } catch { r = null; }
+      return r && r.found ? { resolved: r, gene: genes[0] } : { resolved: null };
+    }
+    if (genes.length > 1) return { resolved: null, multi: genes };
+    return { resolved: null };
+  } catch {
+    return { resolved: null };
+  } finally {
+    try { sql?.close(); } catch { /* ignore */ }
+  }
+}
+
+// 统计 FASTA 头（可选空白后以 > 开头的行）数量；用于拦截多条 FASTA 被静默拼成一条。
+function fastaHeaderCount(seq) {
+  return (String(seq || '').match(/^\s*>/gm) || []).length;
+}
+
+// 清洗蛋白序列：先丢弃所有 FASTA 头行（单条带 > 头仍正常去头），再去空白、转大写、剔除蛋白字符以外的字符；stop 标记 * 保留。
 function cleanProtein(seq) {
-  return String(seq || '').toUpperCase().replace(/\s+/g, '').replace(/[^A-Z*]/g, '');
+  return String(seq || '').split(/\r?\n/).filter((l) => !l.trim().startsWith('>'))
+    .join('').toUpperCase().replace(/\s+/g, '').replace(/[^A-Z*]/g, '');
 }
 
 // 覆盖率：part/total，保留 2 位小数并封顶 100%；total 非法时返回 null。
@@ -445,7 +476,11 @@ async function analyze(engine, data = {}, signal) {
   let aa;
   let query;
 
-  const customSeq = cleanProtein(data.proteinSeq || '');
+  const customRaw = data.proteinSeq || '';
+  if (fastaHeaderCount(customRaw) > 1) {
+    throw new Error('一次只支持一条蛋白序列：检测到多条 FASTA，请只保留一条后再查询。');
+  }
+  const customSeq = cleanProtein(customRaw);
   if (customSeq) {
     // 纯蛋白输入分支：不经过 lookup，来源标记 custom。
     aa = customSeq;
@@ -473,8 +508,30 @@ async function analyze(engine, data = {}, signal) {
     } catch (e) {
       lookup = { found: false, error: e.message || String(e) };
     }
+
+    // 歧义简写：不再把用户堵在“请在下拉候选里选择”的死路。确定性默认解析——优先基因候选，否则取第一个候选；
+    // 解析成功后在 warnings 里说明本次按哪个候选查询，需要其他候选时请直接输入对应登录号。
+    if (lookup && lookup.ambiguous && Array.isArray(lookup.suggestions) && lookup.suggestions.length) {
+      const picked = lookup.suggestions.find((s) => s.kind === 'gene') || lookup.suggestions[0];
+      let resolved = null;
+      try { resolved = typeof engine.lookup === 'function' ? engine.lookup(picked.value) : null; } catch { resolved = null; }
+      if (resolved && resolved.found) {
+        warnings.push('输入“' + data.query + '”存在多个匹配候选，本次已按 ' + (picked.kind === 'gene' ? '基因' : '转录本') + ' 查询（' + picked.value + '）；如需其他候选请直接输入对应登录号。');
+        lookup = resolved;
+      }
+    }
+
+    // 登录号/简写/别名仍未命中时，再按功能基因名（ptr_func.symbol）回查本地库。
     if (!lookup || !lookup.found) {
-      throw new Error(lookup?.error || `未找到登录号 ${data.query}，请核对后再做同源分析。`);
+      const sym = resolveBySymbol(engine, data.query);
+      if (sym.resolved) {
+        warnings.push('已按功能基因名 “' + data.query + '” 匹配到基因 ' + sym.gene + '。');
+        lookup = sym.resolved;
+      } else if (sym.multi) {
+        throw new Error('功能基因名 “' + data.query + '” 对应多个候选：' + sym.multi.slice(0, 8).join('、') + '；请直接输入其中对应的 Potri. 登录号后再查询。');
+      } else {
+        throw new Error((lookup?.error || `未找到 ${data.query}。`) + ' 支持登录号、简写、别名、功能基因名或直接粘贴蛋白序列。');
+      }
     }
     const tx = lookup.transcript || {};
     aa = cleanProtein(tx.aa);
@@ -665,6 +722,7 @@ module.exports = {
   analyze,
   _internal: {
     cleanProtein,
+    fastaHeaderCount,
     pct,
     matchField,
     intervalUnion,

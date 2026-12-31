@@ -64,6 +64,7 @@ function toast(s){
 }
 function view(name){for(const id of ['home','gene','busy','results']) $(id).hidden=id!==name}
 function cleanSeq(raw){return String(raw||'').split(/\r?\n/).filter(l=>!l.trim().startsWith('>')).join('').replace(/\s+/g,'').toUpperCase()}
+function fastaHeaderCount(seq){return (String(seq||'').match(/^\s*>/gm)||[]).length}
 function classifyCds(raw){
  const s=cleanSeq(raw);
  if(/[^ACGT]/.test(s))return {ok:false,kind:'chars',message:'你看看这是cds吗？'};
@@ -849,6 +850,7 @@ let homologLastQuery='';
 function homologErr(msg){$('homologError').hidden=!msg;$('homologError').textContent=msg||''}
 function openHomolog(prefill){
  if(prefill)$('homologQuery').value=prefill;
+ const hp=$('homologProtein');if(hp)hp.value='';
  $('homologResult').innerHTML='';homologErr('');
  setHomologBusyUi(false);
  if(!$('homologDialog').open)$('homologDialog').showModal();
@@ -879,16 +881,20 @@ function runHomolog(opts){
   toast('请至少选择一个目标基因组（蛋白库）');
   return;
  }
- let q=$('homologQuery').value.trim();
- if(!q&&homologLastQuery){q=homologLastQuery;$('homologQuery').value=q}
- if(!q){homologErr('请输入登录号、基因名或蛋白序列。');return}
- homologLastQuery=q;
+ const hp=$('homologProtein');
+ const rawProtein=hp?hp.value:'';
+ if(fastaHeaderCount(rawProtein)>1){homologErr('一次只支持一条蛋白序列：检测到多条 FASTA，请只保留一条后再查询。');setHomologBusyUi(false);return}
+ const protein=cleanSeq(rawProtein);
+ let q=protein?'':$('homologQuery').value.trim();
+ if(!protein&&!q&&homologLastQuery){q=homologLastQuery;$('homologQuery').value=q}
+ if(!protein&&!q){homologErr('请输入登录号、基因名，或在「蛋白序列」中粘贴蛋白序列。');return}
+ if(protein)homologLastQuery='';else homologLastQuery=q;
  setHomologTargetChecks(valid);
  homologErr('');
  setHomologBusyUi(true);
  const names=HOMOLOG_DB_OPTIONS.filter(o=>valid.includes(o.key)).map(o=>o.label).join(' + ');
  $('homologResult').innerHTML='<div class="spinner"></div><p class="note">正在本地运行 BLASTP（'+esc(names)+'）…</p>';
- send('homolog',{query:q,maxTargets:Number($('homologMax').value),targets:valid});
+ send('homolog',{query:q,proteinSeq:protein||undefined,name:protein?'自定义蛋白序列':undefined,maxTargets:Number($('homologMax').value),targets:valid});
 }
 function renderHomolog(d){
  setHomologBusyUi(false);
@@ -905,9 +911,10 @@ function renderHomolog(d){
  h+='</div><div class="casBtnRow" style="margin-top:10px;align-items:center">';
  h+='<button type="button" id="homologContinueBtn" class="primary" style="width:auto;padding:0 16px"'+ (homologLong?' disabled':'') +'>按所选基因组继续分析</button>';
  h+='<span class="note">沿用当前最大命中数（'+Number($('homologMax').value||10)+' 个），也可修改上方「最大命中数」后再点击</span></div></div>';
+ if(q.source==='custom')h+='<div class="note">当前查询为粘贴的自定义蛋白序列（'+(q.aaLen!=null?num(q.aaLen)+' aa':'长度未知')+'），未经过本地基因检索；继续分析沿用该蛋白序列。</div>';
 
  h+='<div class="geneMetrics" style="margin-bottom:14px">';
- h+='<div><p>基因</p><strong style="font-size:15px">'+esc(q.gene||'—')+'</strong></div>';
+ h+='<div><p>基因</p><strong style="font-size:15px">'+esc(q.gene||(q.source==='custom'?'自定义蛋白序列':'—'))+'</strong></div>';
  h+='<div><p>转录本 / 蛋白</p><strong style="font-size:13px">'+esc(q.transcript||q.protein||'—')+'</strong></div>';
  h+='<div><p>蛋白长度</p><strong>'+(q.aaLen!=null?num(q.aaLen)+' aa':'—')+'</strong></div>';
  h+='<div><p>位置</p><strong style="font-size:12px">'+esc(q.chr?q.chr+(q.lo!=null?':'+num(q.lo)+'–'+num(q.hi):''):'—')+'</strong></div></div>';
@@ -967,8 +974,14 @@ function renderHomolog(d){
  const cont=$('homologContinueBtn');
  if(cont)cont.onclick=()=>{
   const targets=getCheckedHomologTargets('result');
-  const qv=$('homologQuery').value.trim()||homologLastQuery||'';
-  if(qv)$('homologQuery').value=qv;
+  const hp=$('homologProtein');
+  const keepProtein=hp?cleanSeq(hp.value):'';
+  if(keepProtein){
+   // 自定义蛋白查询：保留蛋白框内容，继续按该蛋白序列分析，不回退到登录号框。
+  }else{
+   const qv=$('homologQuery').value.trim()||homologLastQuery||'';
+   if(qv)$('homologQuery').value=qv;
+  }
   runHomolog({source:'result',targets});
  };
  $('homologResult').querySelectorAll('[data-ptr-copy]').forEach(b=>b.onclick=()=>{if(b.dataset.ptrCopy)send('copy',{text:b.dataset.ptrCopy})});
@@ -1030,7 +1043,7 @@ function handleTemplate(data){
  $('primerTmplMeta').innerHTML='<span class="ok">✓ '+esc(data.name||'')+' · '+num(data.length||0)+' bp</span>'+(warn?'<div class="bad" style="margin-top:4px">'+esc(warn)+'</div>':'');
  lastPrimerTemplate={seq:data.sequence,name:data.name,source:data.source};
 }
-function primerErr(msg){$('primerResult').innerHTML='<div class="casWarnings">'+esc(msg)+'</div>'}
+function primerErr(msg){primerLong=false;$('primerStop').hidden=true;$('primerResult').innerHTML='<div class="casWarnings">'+esc(msg)+'</div>'}
 function collectPrimerData(){
  const src=$('primerTmplSource').value;
  const product=parsePair($('primerProduct').value,100,1000);
@@ -1079,17 +1092,19 @@ function renderPrimerDesign(d){
   h+='<div class="casActions"><label class="check">特异性筛查参考<select id="primerSpecGenome">'+['pt741:毛白杨 741 基因组','gm15:毛白杨 GM15 基因组','ptr:毛果杨 v4.1 基因组','ptr_cds:毛果杨 CDS','ptr_rna:毛果杨 mRNA','cds:741 CDS 库'].map(o=>{const[k,v]=o.split(':');return '<option value="'+k+'">'+esc(v)+'</option>'}).join('')+'</select></label><button class="secondary" id="primerSpecAll" type="button">全部特异性筛查</button><button class="secondary" id="primerCopyAll" type="button">复制全部引物</button><button class="secondary" id="primerExport" type="button">导出 TSV</button></div>';
   h+=pairs.map(p=>renderPrimerPair(p)).join('');
  }
- if((d.notes||[]).length)h+='<div class="note">'+d.notes.map(esc).join('<br>')+'</div>';
- $('primerResult').innerHTML=h;
- $('primerSpecGenome').value=specGenomeForSource(d.template?.source||$('primerTmplSource').value);
- $('primerSpecAll').onclick=()=>pairs.forEach(p=>runSpecificity(p.index));
- $('primerCopyAll').onclick=()=>send('copy',{text:primerPairsTSV(d)});
- $('primerExport').onclick=()=>save(primerPairsTSV(d),'Primers_'+safeName(d.template?.name||'design')+'.tsv');
- $('primerResult').querySelectorAll('[data-pair]').forEach(el=>{
-  const i=Number(el.dataset.pair);
-  el.querySelector('[data-spec]').onclick=()=>runSpecificity(i);
-  el.querySelectorAll('[data-copy-seq]').forEach(b=>b.onclick=()=>send('copy',{text:b.dataset.copySeq}));
- });
+  if((d.notes||[]).length)h+='<div class="note">'+d.notes.map(esc).join('<br>')+'</div>';
+  $('primerResult').innerHTML=h;
+  if(pairs.length){
+   $('primerSpecGenome').value=specGenomeForSource(d.template?.source||$('primerTmplSource').value);
+   $('primerSpecAll').onclick=()=>pairs.forEach(p=>runSpecificity(p.index));
+   $('primerCopyAll').onclick=()=>send('copy',{text:primerPairsTSV(d)});
+   $('primerExport').onclick=()=>save(primerPairsTSV(d),'Primers_'+safeName(d.template?.name||'design')+'.tsv');
+   $('primerResult').querySelectorAll('[data-pair]').forEach(el=>{
+    const i=Number(el.dataset.pair);
+    el.querySelector('[data-spec]').onclick=()=>runSpecificity(i);
+    el.querySelectorAll('[data-copy-seq]').forEach(b=>b.onclick=()=>send('copy',{text:b.dataset.copySeq}));
+   });
+  }
  // fill pair select in vector tab
  const sel=$('primerPairSelect');sel.replaceChildren(new Option('— 不加接头 —',''),...pairs.map(p=>new Option(p.nameF+' / '+p.nameR,String(p.index))));
 }
@@ -1248,7 +1263,17 @@ function renderPrimerCheck(data){
  if(data.reqId!==primerCheckReq)return;
  if(!data.ok){$('primerCheckResult').innerHTML='<div class="casWarnings">'+esc(data.error||'校验失败')+'</div>';return}
  let h='<div class="casActions">说明：dG 单位为 kcal/mol（数值越负越稳定）；3′ 端稳定性优先判读；若引物带 5′ 尾巴，请使用全长序列校验。</div>';
- h+='<div class="geneMetrics"><div><p>F 引物</p><strong style="font-size:13px">'+esc($('primerCheckF').value.trim())+'</strong></div><div><p>R 引物</p><strong style="font-size:13px">'+esc($('primerCheckR').value.trim())+'</strong></div></div>';
+ h+='<div class="geneMetrics"><div><p>F 引物</p><strong style="font-size:13px">'+esc(data.primers?.F?.seq||$('primerCheckF').value.trim())+'</strong></div><div><p>R 引物</p><strong style="font-size:13px">'+esc(data.primers?.R?.seq||$('primerCheckR').value.trim())+'</strong></div></div>';
+ const tmpl=data.template;
+ if(tmpl&&tmpl.length){
+  h+='<div class="lookMeta">模板：'+num(tmpl.length)+' bp';
+  if(tmpl.fStart!=null)h+='　F '+num(tmpl.fStart)+'–'+num(tmpl.fEnd);
+  if(tmpl.rStart!=null)h+='　R '+num(tmpl.rStart)+'–'+num(tmpl.rEnd);
+  if(tmpl.productSize!=null)h+='　产物 '+num(tmpl.productSize)+' bp';
+  h+='</div>';
+ }else{
+  h+='<div class="note">未提供模板：只校验引物自身结构 / 二聚体，未核对模板匹配与产物位置。</div>';
+ }
  h+='<div class="lookMeta">F：</div>'+scalarMetrics(data.primers?.F);
  h+='<div class="lookMeta">R：</div>'+scalarMetrics(data.primers?.R);
  if((data.warnings||[]).length)h+='<div class="casWarnings">'+data.warnings.map(esc).join('<br>')+'</div>';

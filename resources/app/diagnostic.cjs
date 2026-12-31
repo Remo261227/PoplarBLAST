@@ -151,6 +151,24 @@ async function diagnose(engine,signal,update,full=false){
   expect(vsTail.ok&&vsTail.pairs.length>0&&vsTail.tails,'v1.4.2 有效载体加尾建议缺失。');
   expect(vsTail.tails.fwdEnzyme===vsTail.pairs[0].fwd&&vsTail.tails.revEnzyme===vsTail.pairs[0].rev&&vsTail.tails.fullF===vsTail.tails.tailF+'ATCGATCGATCG','v1.4.2 加尾酶对未采用筛选通过的有效酶对。');
   expect(primerMod._internal.selectEnzymePair([],[],null,3000).pair===null,'v1.4.2 无有效酶对时仍返回加尾酶对。');
+  // v1.4.4：偏好酶对必须优先且默认；负链 pET-28a 按转录方向给出 NdeI→XhoI；跨原点按环状最短弧。
+  const noSiteInsert='ATG'+'AAA'.repeat(120);
+  const vsPjg=await engine.vectorScheme({vectorId:'pJG4-5',insertSeq:noSiteInsert,pair:{seqF:'ACGTACGTACGTACGTACGT',seqR:'GAAGCTGTGCGGGTATACGA'}});
+  expect(vsPjg.ok&&vsPjg.tails?.fwdEnzyme==='EcoRI'&&vsPjg.tails?.revEnzyme==='XhoI'&&vsPjg.pairs[0]?.fwd==='EcoRI'&&vsPjg.pairs[0]?.rev==='XhoI','v1.4.4 pJG4-5 未把图谱偏好 EcoRI+XhoI 设为默认酶对。');
+  const vsPet=await engine.vectorScheme({vectorId:'pET-28a(+)',insertSeq:noSiteInsert,pair:{seqF:'ACGTACGTACGTACGTACGT',seqR:'GAAGCTGTGCGGGTATACGA'}});
+  expect(vsPet.ok&&vsPet.tails?.fwdEnzyme==='NdeI'&&vsPet.tails?.revEnzyme==='XhoI'&&vsPet.pairs[0]?.fwd==='NdeI'&&vsPet.pairs[0]?.rev==='XhoI','v1.4.4 pET-28a 负链载体未按转录方向给出偏好 NdeI→XhoI。');
+  const vsPbi=await engine.vectorScheme({vectorId:'pBI121',insertSeq:noSiteInsert});
+  expect(vsPbi.ok&&vsPbi.pairs.some(p=>p.fwd==='XbaI'&&p.rev==='SacI'),'v1.4.4 pBI121 偏好 XbaI+SacI 在 20 对上限内被截掉。');
+  const vsWrap=await engine.vectorScheme({vectorId:'pAbAi',insertSeq:noSiteInsert});
+  // pAbAi 为正链：NdeI 在 4761、HindIII 在 1，按转录方向跨原点 NdeI→HindIII 才是 134 bp。
+  const wrapPair=vsWrap.pairs.find(p=>p.fwd==='NdeI'&&p.rev==='HindIII');
+  expect(wrapPair&&wrapPair.gapBp===134,'v1.4.4 pAbAi 跨原点 NdeI→HindIII 未按环状最短弧 134 bp 配对。');
+  const wrapAll=await engine.vectorScheme({vectorId:'pAbAi',insertSeq:noSiteInsert,maxPairs:10000});
+  expect(wrapAll.pairs.length>20&&wrapAll.pairs.some(p=>p.fwd==='NdeI'&&p.rev==='HindIII'),'v1.4.4 扩大 maxPairs 后跨原点酶对仍缺失。');
+  const cas9Mod=require('./cas9.cjs');
+  const casShort=cas9Mod.design('ATGTTGCAGGGGGCAGATTATTCTGGTGCACGCGTTTCCACGACCGCACACATGAAGGAAGAATGCACGGTTTCAAAATTTCATTATGCTAGAACAGACACCTACACAGGGCGACATGAACTCAGTTCCAATGACGAAACCCTTGCTTAT',{gene:'test',targets:3});
+  expect(casShort.targetCount===2&&casShort.promoterPlan.join(',')==='AtU6-1,AtU6-29'&&casShort.targets.every(t=>cas9Mod.PROMOTER_TSS[t.promoter]===t.first),'v1.4.4 Cas9 少选靶点时未改选兼容的启动子子集。');
+  expect(casShort.targets.every(t=>t.adapterF.endsWith(t.target)&&t.adapterR==='AAAC'+cas9Mod.rc(t.target)),'v1.4.4 Cas9 接头引物与靶点不匹配。');
   const homMod=require('./homolog.cjs');
   const fakeSql={prepare:()=>({get:()=>null})};
   const mkPepRow=(sub,qstart,qend,sstart,send,pident,aln,qlen,slen,evalue,bits)=>{
@@ -171,6 +189,8 @@ async function diagnose(engine,signal,update,full=false){
   ptrRow1[18]='OriGeneID=Potri.001G000400.v4.1 OriID=Potri.001G000400.5 Gene=PNT51873.1 Chr=Chr01 Loc=13697-17702';
   const ptrParsed=homMod._internal.parsePtrRows([ptrRow1],fakeSql);
   expect(ptrParsed.length===1&&ptrParsed[0].gene==='Potri.001G000400'&&ptrParsed[0].proteinId==='PNT51873.1'&&ptrParsed[0].lo===13697&&ptrParsed[0].hi===17702,'v1.4.2 毛果杨 ptr_pep 行解析与无注释回退失败。');
+  expect(homMod._internal.fastaHeaderCount('>seqA\nMKKK\n>seqB\nMKKK')===2&&homMod._internal.fastaHeaderCount('>seqA\nMKKK')===1&&homMod._internal.fastaHeaderCount('MKKK')===0,'v1.4.5 FASTA 头计数不正确。');
+  expect(homMod._internal.cleanProtein('>Header line\nMALW*')==='MALW*'&&homMod._internal.cleanProtein('>A\nKKK\n>B\nKKK')==='KKKKKK','v1.4.5 蛋白序列去头/清洗与多 FASTA 拆分口径不正确。');
   const hmNotes=(hm0.notes||[]).join(' ');
   expect(hmNotes.includes('4,770')&&hmNotes.includes('8,933')&&hmNotes.includes('不表达')&&hmNotes.includes('不是统一来源'),'v1.4.2 热图数据来源/缺失含义/未映射缺口说明缺失。');
   pass('v1.4.2 引物同序列配对与加尾酶对、同源 HSP 合并覆盖度、热图数据口径说明');
@@ -180,7 +200,20 @@ async function diagnose(engine,signal,update,full=false){
    expect(sp.ok&&Array.isArray(sp.pairs)&&sp.pairs[0]?.status,'引物特异性筛查失败。');
    const hg=await engine.homolog({query:'001g473200',maxTargets:5},signal);
    expect(hg.ok&&hg.poplar741.length>=1&&hg.arabidopsis.length>=1,'同源分析（741+拟南芥）失败。');
+   const hSym=await engine.homolog({query:'NRAMP1',maxTargets:3,targets:['pep']},signal);
+   expect(hSym.ok&&hSym.query.gene==='Potri.001G044900'&&(hSym.warnings||[]).some(w=>w.includes('功能基因名')),'v1.4.5 功能基因名 NRAMP1 未回查到本地基因并给出提示。');
+   const hAmbig=await engine.homolog({query:'0050678001',maxTargets:3,targets:['pep']},signal);
+   expect(hAmbig.ok&&hAmbig.query.gene==='Potri.005G067800'&&(hAmbig.warnings||[]).some(w=>w.includes('多个匹配候选')),'v1.4.5 歧义简写未默认解析并给出候选提示。');
+   let multiSymErr=null;
+   try{await engine.homolog({query:'MLO',maxTargets:3,targets:['pep']},signal)}catch(e){multiSymErr=e.message}
+   expect(multiSymErr&&multiSymErr.includes('多个候选')&&multiSymErr.includes('Potri.001G078800'),'v1.4.5 一对多功能基因名未列出候选 Potri 登录号。');
+   let faErr=null;
+   try{await engine.homolog({proteinSeq:'>seqA\nMALWMRLLPLLALLALWGPDPAAA\n>seqB\nMALWMRLLPLLALLALWGPDPAAA',targets:['pep']},signal)}catch(e){faErr=e.message}
+   expect(faErr&&faErr.includes('多条 FASTA'),'v1.4.5 后端未拦截多条 FASTA 蛋白序列。');
+   const hSingleFa=await engine.homolog({proteinSeq:'>Q1\nMALWMRLLPLLALLALWGPDPAAA',targets:['pep']},signal);
+   expect(hSingleFa.ok&&hSingleFa.query.source==='custom'&&hSingleFa.query.aaLen===24,'v1.4.5 单条带 FASTA 头的蛋白序列未正常去头。');
    pass('v1.4 引物特异性筛查与同源分析');
+   pass('v1.4.5 功能基因名/歧义简写/多 FASTA 同源输入回归');
   }
   progress('正在检查临时建库…');
   const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'PoplarTest-'));

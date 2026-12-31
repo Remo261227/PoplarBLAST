@@ -110,6 +110,20 @@ function thermoWarnings(seqF,seqR,pair,ctx){
   return w;
 }
 
+function translatePrimer3Error(raw){
+  let s=String(raw||'').trim();
+  if(!s)return '';
+  s=s.replace(/Specified left and right primer are identical/gi,'正向与反向引物序列完全相同')
+    .replace(/Specified left and right primer are reverse complementary/gi,'正向与反向引物互为反向互补')
+    .replace(/Specified left primer not in sequence/gi,'正向引物 F 未在模板中完全匹配')
+    .replace(/Specified right primer not in sequence/gi,'反向引物 R 未在模板中完全匹配')
+    .replace(/Specified left primer exceeds built-in maximum of 36/gi,'正向引物超过 primer3 内置上限 36 nt')
+    .replace(/Specified right primer exceeds built-in maximum of 36/gi,'反向引物超过 primer3 内置上限 36 nt')
+    .replace(/Unrecognized base in input sequence/gi,'输入序列含 primer3 不支持的碱基字符')
+    .replace(/;/g,'；');
+  return s;
+}
+
 // ---------- 1) design ----------
 
 async function design(engine,data={},signal){
@@ -258,8 +272,14 @@ async function check(engine,data={},signal){
   data=data||{};
   const seqF=cleanDna(data.seqF);
   const seqR=data.seqR?cleanDna(data.seqR):null;
-  expect(isDna(seqF)&&seqF.length>=10&&seqF.length<=60,'正向引物需为 10–60 nt 的 ACGT 序列。');
-  if(seqR)expect(isDna(seqR)&&seqR.length>=10&&seqR.length<=60,'反向引物需为 10–60 nt 的 ACGT 序列。');
+  expect(isDna(seqF)&&seqF.length>=10&&seqF.length<=36,'正向引物需为 10–36 nt 的 ACGT 序列（primer3 内置上限 36 nt）。');
+  if(seqR)expect(isDna(seqR)&&seqR.length>=10&&seqR.length<=36,'反向引物需为 10–36 nt 的 ACGT 序列（primer3 内置上限 36 nt）。');
+  const templateRaw=cleanDna(data.templateSeq);
+  const hasTemplate=!!templateRaw;
+  if(hasTemplate){
+    expect(/^[ACGTN]+$/.test(templateRaw),'模板序列仅允许 A/T/C/G/N，不能含其他简并碱基、数字或符号。');
+    expect(templateRaw.length>=20&&templateRaw.length<=20000,'模板长度需在 20–20,000 bp 之间。');
+  }
   const mv=num(data.saltMonovalent,50), dv=num(data.saltDivalent,1.5);
   const dntp=num(data.dntpConc,0.6), dna=num(data.dnaConc,50);
 
@@ -270,15 +290,55 @@ async function check(engine,data={},signal){
     'PRIMER_THERMODYNAMIC_OLIGO_ALIGNMENT=1',
     'PRIMER_SALT_MONOVALENT='+mv,'PRIMER_SALT_DIVALENT='+dv,
     'PRIMER_DNTP_CONC='+dntp,'PRIMER_DNA_CONC='+dna,
+    // 放宽 primer3 的“是否返回结果”阈值；真正的判读仍由 thermoWarnings 按统一阈值给出。
+    'PRIMER_MIN_SIZE=1','PRIMER_OPT_SIZE=20','PRIMER_MAX_SIZE=36',
+    'PRIMER_MIN_TM=0','PRIMER_OPT_TM=60','PRIMER_MAX_TM=100',
+    'PRIMER_MIN_GC=0','PRIMER_MAX_GC=100',
+    'PRIMER_MAX_POLY_X=100',
+    'PRIMER_MAX_END_STABILITY=100',
+    'PRIMER_MAX_HAIRPIN_TH=100',
+    'PRIMER_MAX_SELF_ANY_TH=100',
+    'PRIMER_MAX_SELF_END_TH=100',
+    'PRIMER_PAIR_MAX_COMPL_ANY_TH=100',
+    'PRIMER_PAIR_MAX_COMPL_END_TH=100',
+    'PRIMER_PAIR_MAX_DIFF_TM=100',
     'SEQUENCE_PRIMER='+seqF
   ];
   if(seqR)lines.push('SEQUENCE_PRIMER_REVCOMP='+seqR);
+  if(hasTemplate)lines.push('SEQUENCE_TEMPLATE='+templateRaw);
   lines.push('=');
 
   const {code,out,err}=await runPrimer3(engine,lines,signal);
-  if(code!==0)throw new Error('primer3_core 校验失败（'+(code>>>0)+'）。'+(err?('\n'+err.slice(-800)):''));
   const map=parseBoulder(out);
   const g=bNum(map);
+  const rawError=map.PRIMER_ERROR||'';
+  const rawWarning=map.PRIMER_WARNING||'';
+  const errorText=translatePrimer3Error(rawError);
+  if(code!==0&&!errorText){
+    if(hasTemplate&&/start \+ 1 > 0|Specified left primer not in sequence|Specified right primer not in sequence/i.test(err||'')){
+      return {
+        ok:false,error:'两条引物未能按 F=左、R=右的方向在模板上形成有效产物；请检查引物方向，或确认 F/R 是否确实来自该模板。',
+        primer3Error:err||('exit '+code),primers:{F:null,R:null},pair:null,
+        template:{length:templateRaw.length,match:null},warnings:[],
+        notes:['primer3 在模板上找不到符合方向的引物对。反向引物 R 按 5′→3′ 原样输入；模板上应为其反向互补序列。'],
+        engine:{name:ENGINE_NAME,version:ENGINE_VERSION}
+      };
+    }
+    throw new Error('primer3_core 校验失败（'+(code>>>0)+'）。'+(err?('\n'+err.slice(-800)):''));
+  }
+  if(errorText){
+    return {
+      ok:false,error:errorText,primer3Error:rawError,
+      primers:{F:null,R:null},pair:null,
+      template:hasTemplate?{length:templateRaw.length,match:null}:null,
+      warnings:rawWarning?[rawWarning]:[],
+      notes:[
+        '模板匹配失败时不会返回 Tm/二聚体指标；请先确认引物与模板的序列方向。',
+        '反向引物 R 按 5′→3′ 原样输入；模板上与之完全匹配的是 R 的反向互补序列。'
+      ],
+      engine:{name:ENGINE_NAME,version:ENGINE_VERSION}
+    };
+  }
   const oligo=side=>{
     const seq=map['PRIMER_'+side+'_0_SEQUENCE'];
     if(!seq)return null;
@@ -291,12 +351,46 @@ async function check(engine,data={},signal){
     };
   };
   const F=oligo('LEFT'),R=oligo('RIGHT');
+  if(!F)return {
+    ok:false,error:'primer3 未返回正向引物指标；请检查序列长度（10–36 nt）与字符（仅 ACGT）。',
+    primers:{F:null,R},pair:null,template:hasTemplate?{length:templateRaw.length,match:null}:null,
+    warnings:rawWarning?[rawWarning]:[],
+    notes:['未返回指标通常表示引物不满足 primer3 的输入约束，而不是“没有风险”。'],
+    engine:{name:ENGINE_NAME,version:ENGINE_VERSION}
+  };
+  if(seqR&&!R)return {
+    ok:false,error:'primer3 未返回反向引物指标；请检查序列长度（10–36 nt）与字符（仅 ACGT）。',
+    primers:{F,R:null},pair:null,template:hasTemplate?{length:templateRaw.length,match:null}:null,
+    warnings:rawWarning?[rawWarning]:[],
+    notes:['未返回指标通常表示引物不满足 primer3 的输入约束，而不是“没有风险”。'],
+    engine:{name:ENGINE_NAME,version:ENGINE_VERSION}
+  };
+  const templateInfo=hasTemplate?{length:templateRaw.length,match:null}:null;
+  if(hasTemplate&&F){
+    const L=(map.PRIMER_LEFT_0||'').split(',').map(Number);
+    if(L.length===2&&Number.isFinite(L[0])&&Number.isFinite(L[1])){
+      templateInfo.fStart=L[0]+1;templateInfo.fEnd=L[0]+L[1];
+    }
+    if(seqR&&R){
+      const Rt=(map.PRIMER_RIGHT_0||'').split(',').map(Number);
+      if(Rt.length===2&&Number.isFinite(Rt[0])&&Number.isFinite(Rt[1])){
+        templateInfo.rStart=Rt[0]-Rt[1]+2;templateInfo.rEnd=Rt[0]+1;
+      }
+    }
+    const pairCount=Math.max(0,Math.trunc(g('PRIMER_PAIR_NUM_RETURNED')||0));
+    const psize=g('PRIMER_PAIR_0_PRODUCT_SIZE');
+    if(pairCount>0&&psize!=null)templateInfo.productSize=psize;
+    else if(pairCount>0&&templateInfo.fStart!=null&&templateInfo.rEnd!=null)templateInfo.productSize=templateInfo.rEnd-templateInfo.fStart+1;
+    templateInfo.match=templateInfo.fStart!=null;
+  }
   const pair=seqR?{
     complAnyTh:g('PRIMER_PAIR_0_COMPL_ANY_TH'),
-    complEndTh:g('PRIMER_PAIR_0_COMPL_END_TH')
+    complEndTh:g('PRIMER_PAIR_0_COMPL_END_TH'),
+    ...(templateInfo&&templateInfo.productSize!=null?{productSize:templateInfo.productSize}:{})
   }:null;
 
   const warnings=[];
+  if(rawWarning)warnings.push('primer3 提示：'+rawWarning);
   if(F&&R){
     const thermo={
       fHairpinTh:F.hairpinTh,rHairpinTh:R.hairpinTh,fSelfAnyTh:F.selfAnyTh,rSelfAnyTh:R.selfAnyTh,
@@ -305,14 +399,19 @@ async function check(engine,data={},signal){
     };
     warnings.push(...thermoWarnings(F.seq,R.seq,thermo,{tmF:F.tm,tmR:R.tm,gcMin:40,gcMax:60,maxPolyX:4,maxEndStability:9}));
   }
+  if(hasTemplate&&seqR&&templateInfo&&templateInfo.productSize==null){
+    warnings.push('两条引物均在模板中找到，但未形成有效产物；请检查 F/R 方向、相对位置或模板是否完整。');
+  }
   const notes=[
     '热力学结果基于给定盐浓度、Mg²⁺、dNTP 与引物浓度；换反应体系需重算。',
     '带 5′ 尾巴（酶切位点/Gibson 臂等）的引物必须用全长（含尾巴）序列重查二聚体与发夹。',
     '本步骤只做引物自身结构校验，不做基因组特异性判断；下单前仍需跑 specificity。'
   ];
   if(!seqR)notes.push('未提供反向引物，仅校验正向引物自身结构。');
+  if(hasTemplate)notes.push('位置为 1-based；R 的匹配区按模板正链显示，实际 R 引物为其反向互补（按 5′→3′ 原样输入）。');
+  else notes.push('未提供模板：只校验引物自身结构/二聚体，未核对模板匹配与产物位置。');
 
-  return {ok:true,primers:{F,R},pair,warnings,notes,engine:{name:ENGINE_NAME,version:ENGINE_VERSION}};
+  return {ok:true,primers:{F,R},pair,template:templateInfo,warnings,notes,engine:{name:ENGINE_NAME,version:ENGINE_VERSION}};
 }
 
 // ---------- 3) specificity ----------
@@ -523,12 +622,24 @@ async function vectorList(engine,data={}){
   return {ok:true,enzymes:j.enzymes||{},vectors,count:vectors.length};
 }
 
+// 环状载体上按转录方向计算 A→B 的前向间距；负链 A→B 的坐标方向相反。
+function circularForward(posA,posB,strand,length){
+  if(!(length>0))return null;
+  const raw=strand==='-'?posA-posB:posB-posA;
+  return((raw%length)+length)%length;
+}
+function circularShort(posA,posB,length){
+  const d=Math.abs(posA-posB);
+  return length>0?Math.min(d,length-d):d;
+}
 // 从已筛选候选酶中选有效酶对，口径与 pairs 完全一致：载体唯一切点、插入片段无切点、
-// 两酶不同名、间距 ≤maxGap。requested 可显式指定 {fwd|fwdEnzyme, rev|revEnzyme}。
+// 两酶不同名、按转录方向的间距 ≤maxGap。requested 可显式指定 {fwd|fwdEnzyme, rev|revEnzyme}。
 // 返回 {pair:{fwd,rev}, orientationReversed, reason}；pair=null 表示未选出有效酶对。
-function selectEnzymePair(candidates,validPairs,requested,maxGap=3000){
+function selectEnzymePair(candidates,validPairs,requested,maxGap=3000,ctx={}){
   const byName=new Map(candidates.map(e=>[e.name,e]));
   const pos=e=>e.vectorSites[0].pos1;
+  const L=Number(ctx.length)||0,strand=ctx.strand==='-'?'-':'+';
+  const fwdGap=(A,B)=>L>0?circularForward(pos(A),pos(B),strand,L):Math.abs(pos(B)-pos(A));
   const hasReq=requested&&(requested.fwd||requested.fwdEnzyme||requested.rev||requested.revEnzyme);
   if(hasReq){
     const fwdName=requested.fwd||requested.fwdEnzyme;
@@ -536,14 +647,16 @@ function selectEnzymePair(candidates,validPairs,requested,maxGap=3000){
     const A=byName.get(fwdName),B=byName.get(revName);
     if(!A||!B)return{pair:null,orientationReversed:false,reason:`指定酶对 ${fwdName}/${revName} 未通过筛选（需载体唯一切点且插入片段无切点）。`};
     if(A.name===B.name)return{pair:null,orientationReversed:false,reason:'指定的两个酶同名，不能组成酶对。'};
-    const gap=Math.abs(pos(B)-pos(A));
-    if(gap>maxGap)return{pair:null,orientationReversed:false,reason:`指定酶对 ${A.name}/${B.name} 间距 ${gap} bp，超过 ${maxGap} bp 上限。`};
-    const normal=pos(A)<=pos(B);
-    return{pair:normal?{fwd:A,rev:B}:{fwd:B,rev:A},orientationReversed:!normal,reason:null};
+    const gapAB=fwdGap(A,B),gapBA=fwdGap(B,A);
+    if(gapAB>0&&gapAB<=maxGap)return{pair:{fwd:A,rev:B},orientationReversed:false,reason:null};
+    if(gapBA>0&&gapBA<=maxGap)return{pair:{fwd:B,rev:A},orientationReversed:true,reason:null};
+    const gap=gapAB>0?Math.min(gapAB,gapBA>0?gapBA:gapAB):gapBA;
+    return{pair:null,orientationReversed:false,reason:`指定酶对 ${A.name}/${B.name} 在转录方向上的间距 ${gap} bp，超过 ${maxGap} bp 上限（或两个切点重合）。`};
   }
   if(validPairs.length===0)return{pair:null,orientationReversed:false,reason:null};
   const d=validPairs[0];
   const A=candidates.find(e=>e.name===d.fwd),B=candidates.find(e=>e.name===d.rev);
+  if(!A||!B)return{pair:null,orientationReversed:false,reason:'默认酶对记录与候选酶列表不一致，无法生成加尾建议。'};
   return{pair:{fwd:A,rev:B},orientationReversed:false,reason:null};
 }
 
@@ -577,28 +690,69 @@ async function vectorScheme(engine,data={}){
     };
   });
   const candidates=enzymeRows.filter(e=>e.uniqueInVector&&e.insertCuts===0);
+  const L=Number(v.length)||String(v.seq||'').length;
+  const strand=v.cassette?.strand==='-'?'-':'+';
   const maxPairs=Math.max(1,Math.trunc(data.maxPairs??20)||20);
   const candSorted=candidates.slice().sort((a,b)=>a.vectorSites[0].pos1-b.vectorSites[0].pos1);
-  const pairs=[];
-  for(let i=0;i<candSorted.length&&pairs.length<maxPairs;i++){
-    for(let k=i+1;k<candSorted.length&&pairs.length<maxPairs;k++){
+  const preferredOut=[],preferredKeys=new Set();
+  for(const spec of (v.cassette?.preferredPairs||[])){
+    if(preferredOut.length>=maxPairs)break;
+    const parts=String(spec).split('+').map(x=>x.trim()).filter(Boolean);
+    if(parts.length!==2||parts[0]===parts[1])continue;
+    const A=candSorted.find(e=>e.name===parts[0]),B=candSorted.find(e=>e.name===parts[1]);
+    if(!A||!B)continue;
+    const gap=circularForward(A.vectorSites[0].pos1,B.vectorSites[0].pos1,strand,L);
+    if(!(gap>0&&gap<=3000))continue;
+    const unorderedKey=[A.name,B.name].sort().join('|');
+    if(preferredKeys.has(unorderedKey))continue;
+    preferredKeys.add(unorderedKey);
+    preferredOut.push({fwd:A,rev:B,gap,isPreferred:true});
+  }
+  const genericPairs=[];
+  for(let i=0;i<candSorted.length;i++){
+    for(let k=i+1;k<candSorted.length;k++){
       const A=candSorted[i],B=candSorted[k];
-      const gap=Math.abs(B.vectorSites[0].pos1-A.vectorSites[0].pos1);
-      if(gap>3000)continue;
-      pairs.push({
-        fwd:A.name,fwdSite:A.site,fwdPos:A.vectorSites[0].pos1,
-        rev:B.name,revSite:B.site,revPos:B.vectorSites[0].pos1,
-        gapBp:gap,
-        reason:'两个酶在载体上各有唯一切点、插入片段无切点，间距 ≤3000 bp；方向需按 MCS/图谱核对。'
-      });
+      const pa=A.vectorSites[0].pos1,pb=B.vectorSites[0].pos1;
+      const plus=pb-pa;
+      if(!(plus>0))continue;
+      const minus=L-plus;
+      let fwd,rev,gap;
+      if(plus<=minus){
+        gap=plus;
+        if(strand==='-'){fwd=B;rev=A;}else{fwd=A;rev=B;}
+      }else{
+        gap=minus;
+        if(strand==='-'){fwd=A;rev=B;}else{fwd=B;rev=A;}
+      }
+      if(!(gap>0&&gap<=3000))continue;
+      const unorderedKey=[A.name,B.name].sort().join('|');
+      if(preferredKeys.has(unorderedKey))continue;
+      genericPairs.push({fwd,rev,gap,isPreferred:false});
     }
+  }
+  genericPairs.sort((a,b)=>a.gap-b.gap
+    ||a.fwd.vectorSites[0].pos1-b.fwd.vectorSites[0].pos1
+    ||a.rev.vectorSites[0].pos1-b.rev.vectorSites[0].pos1
+    ||a.fwd.name.localeCompare(b.fwd.name)
+    ||a.rev.name.localeCompare(b.rev.name));
+  const pairs=[];
+  for(const p of preferredOut.concat(genericPairs)){
+    if(pairs.length>=maxPairs)break;
+    pairs.push({
+      fwd:p.fwd.name,fwdSite:p.fwd.site,fwdPos:p.fwd.vectorSites[0].pos1,
+      rev:p.rev.name,revSite:p.rev.site,revPos:p.rev.vectorSites[0].pos1,
+      gapBp:p.gap,
+      reason:p.isPreferred
+        ?'图谱标注偏好配对；两个酶在载体上各有唯一切点、插入片段无切点，按转录方向间距 ≤3000 bp；已优先排列并作为默认配对。'
+        :'两个酶在载体上各有唯一切点、插入片段无切点，按环状最短弧间距 ≤3000 bp；方向已按转录方向标注，需按 MCS/图谱核对。'
+    });
   }
 
   let tails=null;
   const tailNotes=[];
   const pairIn=data.pair||null;
   if(pairIn&&pairIn.seqF){
-    const {pair:reqPair,orientationReversed:reqRev,reason}=selectEnzymePair(candidates,pairs,data.enzymePair,3000);
+    const {pair:reqPair,orientationReversed:reqRev,reason}=selectEnzymePair(candidates,pairs,data.enzymePair,3000,{length:L,strand});
     let chosen=reqPair, reversed=reqRev, fbReason=reason;
     if(!chosen){
       if(pairs.length===0){
@@ -606,7 +760,7 @@ async function vectorScheme(engine,data={}){
         tailNotes.push('未找到满足载体唯一切点、插入片段无切点且间距 ≤3000 bp 的有效酶对，未生成自动加尾建议。');
       }else{
         // 指定酶对无效：回退到默认第一个有效酶对，并写明原因。
-        const def=selectEnzymePair(candidates,pairs,null,3000);
+        const def=selectEnzymePair(candidates,pairs,null,3000,{length:L,strand});
         chosen=def.pair; reversed=def.orientationReversed;
         tailNotes.push((fbReason||'指定酶对未通过筛选。')+' 已回退到默认第一个有效酶对 '+chosen.fwd.name+'/'+chosen.rev.name+'。');
       }
@@ -618,7 +772,7 @@ async function vectorScheme(engine,data={}){
         protect,fwdEnzyme:chosen.fwd.name,fwdSite:chosen.fwd.site,revEnzyme:chosen.rev.name,revSite:chosen.rev.site,
         tailF:protect+chosen.fwd.site,tailR:protect+chosen.rev.site,
         fullF:(protect+chosen.fwd.site)+seqF,fullR:seqR?(protect+chosen.rev.site)+seqR:null,
-        ...(reversed?{orientationReversed:true,note:'指定酶对切点位置顺序与 fwd/rev 相反，已按载体位置顺序标注；连接方向请按 MCS/图谱核对。'}:{}),
+        ...(reversed?{orientationReversed:true,note:'指定酶对的 fwd/rev 与载体转录方向顺序相反，已按转录方向重排；连接方向请按 MCS/图谱核对。'}:{}),
         notes:[
           '尾巴按合成方向给出：反向引物不再反向互补整条序列。',
           '带尾引物必须用全长（含尾巴）序列重新查二聚体/发夹。',
@@ -633,9 +787,9 @@ async function vectorScheme(engine,data={}){
     '载体按环状分子扫描：序列首尾拼接后查找位点；跨原点的切点已标 wrap。',
     '插入片段按线性双链扫描，正反链均计入；切点位置为 1-based。',
     '终止密码子/起始密码子扫描仅对 CDS 有意义；非编码插入片段请忽略 insert.stops 等字段。',
-    '候选酶 = 载体上恰好 1 个切点且插入片段 0 个切点；配对候选间距 ≤3000 bp，超出范围仅返回单酶列表。'
+    '候选酶 = 载体上恰好 1 个切点且插入片段 0 个切点；普通配对按环状最短弧间距 ≤3000 bp 排序，超出范围仅返回单酶列表。'
   ];
-  if(v.cassette?.preferredPairs?.length)notes.push('图谱标注偏好配对：'+v.cassette.preferredPairs.join('、')+'；自动配对结果仅供参考，需按 MCS 顺序与方向核对。');
+  if(v.cassette?.preferredPairs?.length)notes.push('图谱标注偏好配对：'+v.cassette.preferredPairs.join('、')+'；通过筛选的偏好对已优先排列并作为默认配对，未通过筛选的偏好对已忽略；自动配对结果仍需按 MCS 顺序与方向核对。');
   if(pairIn&&pairIn.seqF&&tails===null){
     notes.push(...tailNotes);
   }
