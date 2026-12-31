@@ -4,7 +4,7 @@
 
 - 运行平台：Windows 10 / 11 x64
 - 技术栈：Electron 45.8.2、NCBI BLAST+ 2.17.0、primer3_core 2.6.1 / oligotm、Node.js（Electron 内置）
-- 当前已发布版本：v1.4.3（Windows x64 免安装运行包，见 [v1.4.3 Release](https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.4.3)；历史版本见 [Releases](https://github.com/Remo261227/PoplarBLAST/releases) 页面）。本地源码已同步至 v1.4.5 并推送 main；当前已发布最新 Windows 运行包仍为 v1.4.3。
+- 当前已发布版本：v1.4.5（Windows x64 免安装运行包与源码包，见 [v1.4.5 Release](https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.4.5)；历史版本见 [Releases](https://github.com/Remo261227/PoplarBLAST/releases) 页面）。
 
 > 本仓库只放源码、工具脚本和文档。数据库（约数百 MB 至 GB 级）、BLAST+ 引擎与打包好的 exe 不进 Git，请到 Releases 页面下载完整的 Windows 发布包。
 
@@ -38,7 +38,7 @@
 
 ## 下载与运行
 
-1. 当前版本 v1.4.3 已发布 Windows x64 免安装运行包：在 [v1.4.3 Release](https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.4.3) 下载 `PoplarBLAST-v1.4.3-Windows-x64.zip`（内置数据库与 BLAST 引擎，解压即用）。GitHub 自动生成的 Source code 压缩包仅为源码，不含数据库与引擎，不能当作运行包；历史版本见 [Releases 页面](https://github.com/Remo261227/PoplarBLAST/releases)。
+1. 当前版本 v1.4.5 已发布 Windows x64 免安装运行包与源码包：普通用户直接下载解压即用的 [PoplarBLAST-v1.4.5-Windows-x64.zip](https://github.com/Remo261227/PoplarBLAST/releases/download/v1.4.5/PoplarBLAST-v1.4.5-Windows-x64.zip)（内置数据库与 BLAST 引擎，入口 `PoplarBLAST/PoplarBLAST.exe`，解压即用）；[PoplarBLAST-v1.4.5-source.zip](https://github.com/Remo261227/PoplarBLAST/releases/download/v1.4.5/PoplarBLAST-v1.4.5-source.zip) 供开发者阅读与二次开发，不含数据库和引擎。GitHub 自动生成的 `Source code (zip/tar.gz)` 仅为源码，不含数据库与引擎，不能当作运行包；历史版本见 [Releases 页面](https://github.com/Remo261227/PoplarBLAST/releases)。
 2. 用 Windows 自带的「全部解压缩」解压到本机磁盘（例如 `D:\PoplarBLAST`），保留全部子文件夹；压缩包和解压文件合计建议预留 3 GB 空间。
 3. 双击绿色叶子图标的 `PoplarBLAST.exe`。运行时无需安装 Python、Node.js，也无需另外下载基因组。
 4. 首次使用建议点右上角「自检」。详细使用说明见随包的 `01-ReadMe.txt` 或应用内 F1「使用说明」。
@@ -108,7 +108,7 @@ PoplarBLAST/
 
 | 版本 | 日期 | 作者 | 主要更新 | 发布包 |
 |---|---|---|---|---|
-| v1.4.5 | 2026-12-31 | rxy | 修复自定义蛋白序列换库继续分析时蛋白丢失或误查旧登录号；同源分析支持功能基因名查询与歧义简写默认匹配提示；拦截多条 FASTA 蛋白序列被静默拼接成一条。 | 源码在 main 分支 |
+| v1.4.5 | 2026-12-31 | rxy | 修复自定义蛋白序列换库继续分析时蛋白丢失或误查旧登录号；同源分析支持功能基因名查询与歧义简写默认匹配提示；拦截多条 FASTA 蛋白序列被静默拼接成一条。 | [v1.4.5](https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.4.5) |
 | v1.4.4 | 2026-12-31 | rxy | 修复引物校验长度/模板匹配/错误提示、同源蛋白序列输入、载体优选酶对、Cas9 少选靶点启动子分配与零引物对界面；改动随 v1.4.5 一并进入 main，未单独打包。 | 源码在 main 分支 |
 | v1.4.3 | 2026-12-29 | rxy | 修复热图标准化色标/导出不一致、内置 DEG Top 50 回填去重、引物缺口错配与同源 E-value=0 汇总；新增内置参考基因组坐标提取正/负链区段与 FASTA 导出。 | [v1.4.3](https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.4.3) |
 | v1.4.2 | 2026-12-28 | rxy | 修复引物跨染色体误拼产物、热图聚类错位、自定义矩阵空字段错位与载体加尾误用无效酶对等问题；同源结果按蛋白合并片段并支持自选毛白杨 741、毛果杨或拟南芥蛋白库继续分析；按查询序列类型自动匹配对应目标数据库。 | 源码在 main 分支 |

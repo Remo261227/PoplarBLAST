@@ -11,7 +11,7 @@
 
 ### 验证与范围
 - 完整自检 26 项通过；新增功能基因名、歧义简写默认解析、一对多候选提示、多条 FASTA 前后端拦截与单条 FASTA 去头回归。
-- 源码已同步 main 分支；最新 Windows 运行包仍为 v1.4.3（本版未单独打包、未打 tag、未建 Release）。
+- v1.4.5 已正式发布 GitHub Release，提供 Windows x64 免安装运行包与源码包：[v1.4.5 Release](https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.4.5)。
 
 ## [v1.4.4] - 2026-12-31（本地验证，未发布）
 
@@ -24,7 +24,7 @@
 
 ### 验证与范围
 - 完整自检 25 项通过；引物校验覆盖 10–36 nt、模板匹配/不匹配、F/R 相同与反向互补、PRIMER_ERROR；同源蛋白序列路径通过自定义序列 BLASTP 回归。
-- 本版改动随 v1.4.5 一并进入 main 分支；未单独打 tag、未构建 Windows 运行包；已发布最新版本仍为 v1.4.3。
+- 本版改动随 v1.4.5 一并进入 main 分支；未单独打 tag、未构建 Windows 运行包；最新发布版本为 v1.4.5。
 
 ## [v1.4.3] - 2026-12-29
 
@@ -124,7 +124,7 @@
 - 支持 BLASTN / TBLASTN / BLASTX / BLASTP 比对、命中详情、FASTA 提取、TSV 导出、自建库与一键自检。
 - 附带 Visual C++ x64 运行库安装程序。
 
-[v1.4.5]: https://github.com/Remo261227/PoplarBLAST/commits/main
+[v1.4.5]: https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.4.5
 [v1.4.3]: https://github.com/Remo261227/PoplarBLAST/releases/tag/v1.4.3
 [v1.4.2]: https://github.com/Remo261227/PoplarBLAST/commits/main
 [v1.4.1]: https://github.com/Remo261227/PoplarBLAST/commits/main
